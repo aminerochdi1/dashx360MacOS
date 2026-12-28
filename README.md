@@ -63,7 +63,8 @@ This puts DashX360 in ~/Applications and opens it. To update later, from the sam
 
     ./build-mac.sh --dmg
 
-The DMG is written to `dist/`.
+The DMG is written to `dist/`. Its window, with the arrow to Applications, needs Python 3.10 or later; without it the
+script makes a plain DMG. The picture is `packaging/dmg-background.html`.
 
 GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 
@@ -71,8 +72,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 - To publish a release: set the version in `packaging/Info.plist` and `src/DashX360.App/DashX360.App.csproj`, commit and
   push, then push a tag with the same version. The text comes from `packaging/RELEASE_NOTES.md`:
 
-      git tag v1.0.0
-      git push origin v1.0.0
+      git tag v1.0.1
+      git push origin v1.0.1
 
 ## Controls
 

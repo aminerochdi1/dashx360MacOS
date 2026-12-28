@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Source of dmg-background.png and dmg-background@2x.png: a browser screenshot of 660 x 450 at scale 1 and 2.
+     The lowest 30 pixels can be hidden: Finder counts the title bar as part of the window. -->
+<!-- -->
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: Light; src: url(../src/DashX360.App/Assets/LightFont/OpenSans-Light.ttf); }
+@font-face { font-family: Regular; src: url(../src/DashX360.App/Assets/Fonts/OpenSans.ttf); }
+body { margin: 0; width: 660px; height: 450px; position: relative; overflow: hidden; color: #fff; text-align: center;
+  background: radial-gradient(420px 260px at 28% 10%, #ffffff1c, #fff0), linear-gradient(#3c4143, #6d7274 36%, #979c9d 58%, #8d9293 74%, #4a4f51 100%); }
+h1 { font: 30px Light; margin: 0; padding-top: 20px; }
+svg { position: absolute; left: 270px; top: 130px; }
+p { position: absolute; left: 0; right: 0; margin: 0; }
+#drag { top: 70px; font: 16px Regular; color: #ffffffd9; }
+#first { bottom: 42px; font: 12.5px/19px Regular; color: #ffffffe6; }
+b { color: #9fe89f; font-weight: 600; }
+</style></head><body>
+<h1>DashX360</h1>
+<p id="drag">Drag DashX360 onto the Applications folder</p>
+<svg width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x2="1" y2="1">
+<stop offset="0" stop-color="#1ea91e"/><stop offset=".58" stop-color="#028d02"/><stop offset="1" stop-color="#007d00"/></linearGradient></defs>
+<path d="M14 48h50V28l42 32-42 32V72H14z" fill="url(#g)" stroke="#fff" stroke-opacity=".85" stroke-width="2.5" stroke-linejoin="round"/></svg>
+<p id="first">First start: macOS blocks the app because it is not signed by Apple.<br>Open System Settings &gt; Privacy &amp; Security and press <b>Open Anyway</b>.</p>
+</body></html>

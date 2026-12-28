@@ -54,7 +54,7 @@ public sealed class YouTubePlayer : IDisposable
     {
         try
         {
-            await View.InvokeScript($"command({JsonSerializer.Serialize(command)})");
+            await View.InvokeScript($"typeof command === 'function' && command({JsonSerializer.Serialize(command)})");
         }
         catch (Exception e)
         {

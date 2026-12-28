@@ -39,16 +39,21 @@ codesign --force --deep --sign - "$app"
 if [ "${1:-}" = "--dmg" ]; then
   version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
   image="DashX360MacOS-$version-arm64.dmg"
-  mkdir "$work/image"
-  ditto "$app" "$work/image/DashX360.app"
-  ln -s /Applications "$work/image/Applications"
-  cp LICENSE NOTICE.md "$work/image/"
-  # hdiutil sometimes reports "Resource busy" while macOS is still scanning the new files.
-  for attempt in 1 2 3; do
-    hdiutil create -ov -volname DashX360 -srcfolder "$work/image" -format UDZO "$work/$image" && break
-    if [ "$attempt" = 3 ]; then exit 1; fi
-    sleep 5
-  done
+  python="$(for name in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
+    command -v "$name" >/dev/null && "$name" -c 'import sys; sys.exit(sys.version_info < (3, 10))' && echo "$name" && break
+  done || true)"
+  if [ -n "$python" ]; then
+    # A window with a picture, the app and Applications side by side.
+    "$python" -m venv "$work/venv"
+    "$work/venv/bin/pip" install --quiet --disable-pip-version-check dmgbuild==1.6.7 ds_store==1.3.4 mac_alias==2.2.4
+    "$work/venv/bin/python" -m dmgbuild --detach-retries 15 -s packaging/dmg.py -D app="$app" DashX360 "$work/$image"
+  else
+    echo "Python 3.10 or later is missing, so the disk image gets no install window."
+    mkdir "$work/image"
+    ditto "$app" "$work/image/DashX360.app"
+    ln -s /Applications "$work/image/Applications"
+    hdiutil create -volname DashX360 -srcfolder "$work/image" -format UDZO "$work/$image"
+  fi
   mkdir -p dist
   cp -f "$work/$image" "dist/$image"
   echo "Disk image: $PWD/dist/$image"

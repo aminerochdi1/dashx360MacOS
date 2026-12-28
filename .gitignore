@@ -5,3 +5,4 @@ dist/
 *.log
 logs/
 _to_delete/
+/screenshots

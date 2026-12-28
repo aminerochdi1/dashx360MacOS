@@ -34,6 +34,7 @@ It does not cover:
 | [Avalonia.Controls.WebView](https://github.com/AvaloniaUI/Avalonia.Controls.WebView) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) | MIT |
 | [ppy.SDL3-CS](https://github.com/ppy/SDL3-CS) | MIT |
+| [dmgbuild](https://github.com/dmgbuild/dmgbuild), only to make the DMG | MIT |
 | [SDL](https://github.com/libsdl-org/SDL) | zlib |
 
 ## Not an official product
