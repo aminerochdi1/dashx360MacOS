@@ -1,0 +1,80 @@
+# Builds the disk image.
+#   Actions > DMG > Run workflow: the DMG is attached to the run for 14 days.
+#   Pushing a tag such as v1.0.0: the DMG is published as a release.
+name: DMG
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/DashX360.Tests
+
+  dmg:
+    needs: test
+    runs-on: macos-15 # Apple Silicon
+    timeout-minutes: 20
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Compare the tag with the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(plutil -extract CFBundleShortVersionString raw packaging/Info.plist)"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but packaging/Info.plist says $version."
+            exit 1
+          fi
+
+      - name: Build
+        run: ./build-mac.sh --dmg
+
+      - name: Check
+        run: |
+          hdiutil verify dist/*.dmg
+          cd dist
+          shasum -a 256 -- *.dmg | tee "$RUNNER_TEMP/checksum.txt"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/*.dmg
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat packaging/RELEASE_NOTES.md
+            echo
+            echo "SHA-256:"
+            echo '```'
+            cat "$RUNNER_TEMP/checksum.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg --verify-tag \
+            --title "DashX360MacOS $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

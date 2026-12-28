@@ -63,7 +63,16 @@ This puts DashX360 in ~/Applications and opens it. To update later, from the sam
 
     ./build-mac.sh --dmg
 
-The DMG is written to `dist/`. To share it, attach it to a new release on GitHub.
+The DMG is written to `dist/`.
+
+GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
+
+- To try one: Actions, DMG, Run workflow. The DMG is attached to the run for 14 days.
+- To publish a release: set the version in `packaging/Info.plist` and `src/DashX360.App/DashX360.App.csproj`, commit and
+  push, then push a tag with the same version. The text comes from `packaging/RELEASE_NOTES.md`:
+
+      git tag v1.0.0
+      git push origin v1.0.0
 
 ## Controls
 
@@ -85,9 +94,14 @@ The DMG is written to `dist/`. To share it, attach it to a new release on GitHub
 ## Xbox data
 
 Comes from OpenXBL (https://xbl.io), an unofficial service. Each Xbox user is one API key, kept in the macOS Keychain.
-Settings and saved data are in ~/Library/Application Support/DashX360.
+To get a key, sign in at xbl.io with the Xbox user's Microsoft account and create a personal API key, then paste it under
+Xbox Accounts. Settings and saved data are in ~/Library/Application Support/DashX360.
 
 ## Classic YouTube
+
+| Channels | Videos |
+|---|---|
+| ![Classic YouTube channels](docs/youtube-channels.jpg) | ![Classic YouTube videos of a channel](docs/youtube-videos.jpg) |
 
 Open it with a YouTube tile in Metro, or in the Media blade. It shows only videos from before 22 November 2013. It needs
 your own free key:

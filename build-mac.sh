@@ -38,12 +38,17 @@ codesign --force --deep --sign - "$app"
 
 if [ "${1:-}" = "--dmg" ]; then
   version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
-  image="DashX360-$version-arm64.dmg"
+  image="DashX360MacOS-$version-arm64.dmg"
   mkdir "$work/image"
   ditto "$app" "$work/image/DashX360.app"
   ln -s /Applications "$work/image/Applications"
   cp LICENSE NOTICE.md "$work/image/"
-  hdiutil create -volname DashX360 -srcfolder "$work/image" -format UDZO "$work/$image"
+  # hdiutil sometimes reports "Resource busy" while macOS is still scanning the new files.
+  for attempt in 1 2 3; do
+    hdiutil create -ov -volname DashX360 -srcfolder "$work/image" -format UDZO "$work/$image" && break
+    if [ "$attempt" = 3 ]; then exit 1; fi
+    sleep 5
+  done
   mkdir -p dist
   cp -f "$work/$image" "dist/$image"
   echo "Disk image: $PWD/dist/$image"
