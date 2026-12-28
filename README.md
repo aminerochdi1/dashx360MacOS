@@ -21,7 +21,9 @@ Microsoft's Xbox 360 dashboards. Unofficial fan project, not affiliated with Mic
 - Four startup videos to choose from, original sounds, themes, pins, search.
 - Controller, keyboard and mouse.
 
-Not there yet: Classic YouTube, the Guide, Now Playing.
+- Classic YouTube: the 2013 Xbox 360 app, with videos from that era.
+
+Not there yet: the Guide, Now Playing.
 
 ## Install
 
@@ -77,11 +79,26 @@ The DMG is written to `dist/`. To share it, attach it to a new release on GitHub
 | Pin or unpin, in the library | X | X |
 | Switch between Blades and Metro | | Command D |
 | Full screen | | Command F |
+| YouTube player: menu, play or pause | A, X | Return, X |
+| YouTube player: 10 seconds, volume | Left and right, up and down | Arrows |
 
 ## Xbox data
 
 Comes from OpenXBL (https://xbl.io), an unofficial service. Each Xbox user is one API key, kept in the macOS Keychain.
 Settings and saved data are in ~/Library/Application Support/DashX360.
+
+## Classic YouTube
+
+Open it with a YouTube tile in Metro, or in the Media blade. It shows only videos from before 22 November 2013. It needs
+your own free key:
+
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com/), any name.
+2. Enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) for it.
+3. Create an [API key](https://console.cloud.google.com/apis/credentials) and restrict it to YouTube Data API v3.
+4. Paste the key in DashX360. It is kept in the macOS Keychain.
+
+Google allows 100 searches a day for a key, so answers are kept for a day. Videos play in YouTube's own player, with its
+ads. Subscriptions and uploads need a Google sign-in, which the app does not have. Watch Later is saved on your Mac only.
 
 ## Logs
 

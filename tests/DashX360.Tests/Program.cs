@@ -3,6 +3,7 @@ using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Storage;
 using DashX360.Core.Xbox;
+using DashX360.Core.YouTube;
 
 // A plain console runner: xUnit comes from NuGet, and the core is meant to build offline.
 var tests = new (string Name, Func<string, Task> Run)[]
@@ -53,6 +54,37 @@ var tests = new (string Name, Func<string, Task> Run)[]
         Equal("com.test.chess", result.Items.Single(i => i.Title == "Chess").BundleId);
         Equal(2, result.Warnings.Count);
         return Task.CompletedTask;
+    }),
+    ("youtube: key, era, order, cache, errors", async root =>
+    {
+        var api = new FakeYouTube();
+        var youTube = new YouTubeService(new HttpClient(api), new JsonStore(root), new MemorySecrets(), TimeProvider.System);
+        Equal(false, youTube.HasKey);
+        api.Error = """{"error":{"code":400,"message":"API key not valid.","details":[{"reason":"API_KEY_INVALID"}]}}""";
+        await Rejects("Google did not accept this API key.", () => youTube.SetKeyAsync("bad"));
+        Equal(false, youTube.HasKey);
+        api.Error = null;
+        await youTube.SetKeyAsync("good");
+        var page = await youTube.SearchAsync(new YouTubeQuery("cats & dogs"));
+        Equal("b,a", string.Join(",", page.Videos.Select(v => v.Id))); // c is from 2014, d cannot be embedded
+        Equal(253.0, page.Videos[1].Seconds);
+        Equal(6_164_332_217UL, page.Videos[1].Views!.Value);
+        Equal("next", page.Next);
+        Equal(true, api.Last!.Contains("q=cats%20%26%20dogs"));
+        var requests = api.Requests;
+        api.Error = """{"error":{"errors":[{"reason":"quotaExceeded"}]}}""";
+        await youTube.SearchAsync(new YouTubeQuery("cats & dogs"));
+        Equal(requests, api.Requests); // from the cache
+        await new YouTubeService(new HttpClient(api), new JsonStore(root), new MemorySecrets(), TimeProvider.System).SearchAsync(new YouTubeQuery("cats & dogs"));
+        Equal(requests, api.Requests); // also after a restart
+        await Rejects("The YouTube limit of this key is used up for today. It resets at midnight Pacific time.", () => youTube.SearchAsync(new YouTubeQuery("other")));
+
+        static async Task Rejects(string message, Func<Task> run)
+        {
+            try { await run(); }
+            catch (YouTubeException e) { Equal(message, e.Message); return; }
+            throw new Exception("no error");
+        }
     }),
     ("icns: picks a PNG of a useful size", _ =>
     {
@@ -238,4 +270,23 @@ sealed class FakeApi : HttpMessageHandler
     private static Task<HttpResponseMessage> Ok(string content) => Reply(HttpStatusCode.OK, $"{{\"content\":{content},\"code\":200}}");
     private static Task<HttpResponseMessage> Reply(HttpStatusCode status, string body) =>
         Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+}
+
+sealed class FakeYouTube : HttpMessageHandler
+{
+    public string? Error { get; set; }
+    public string? Last { get; private set; }
+    public int Requests { get; private set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+    {
+        Requests++;
+        if (Error is not null) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent(Error) });
+        static string Video(string id, int year, string embeddable) => $$"""{"id":"{{id}}","snippet":{"title":"T","channelTitle":"C","channelId":"U","publishedAt":"{{year}}-07-15T07:46:32Z","thumbnails":{"default":{"url":"https://i/{{id}}" } } },"status":{"privacyStatus":"public","embeddable":{{embeddable}},"madeForKids":false},"contentDetails":{"duration":"PT4M13S","definition":"hd"},"statistics":{"viewCount":"6164332217" } }""";
+        if (request.RequestUri!.AbsolutePath.EndsWith("/search")) Last = request.RequestUri.AbsoluteUri;
+        var body = request.RequestUri.AbsolutePath.EndsWith("/search")
+            ? """{"nextPageToken":"next","items":[{"id":{"videoId":"d"}},{"id":{"videoId":"b"}},{"id":{"videoId":"c"}},{"id":{"videoId":"a"}}]}"""
+            : $$"""{"items":[{{Video("a", 2012, "true")}},{{Video("b", 2011, "true")}},{{Video("c", 2014, "true")}},{{Video("d", 2010, "false")}}]}""";
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+    }
 }

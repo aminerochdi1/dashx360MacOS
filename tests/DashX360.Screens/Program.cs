@@ -8,6 +8,7 @@ using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Storage;
 using DashX360.Core.Xbox;
+using DashX360.Core.YouTube;
 
 // Draws the dashboard off screen with sample data: dotnet run --project tests/DashX360.Screens -- <output folder>
 var output = args.Length > 0 ? args[0] : "screens";
@@ -39,7 +40,8 @@ foreach (var name in new[] { "Safari", "Blender", "Visual Studio Code" })
 var store = new JsonStore(Path.Combine(root, "data"));
 var processes = new BlockedProcesses();
 var xbox = new XboxService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
-var dashboard = new Dashboard(new Services(new LibraryService(new SteamScanner(steam), new MacAppScanner([apps])), new Launcher(processes), processes, xbox, store));
+var youTube = new YouTubeService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
+var dashboard = new Dashboard(new Services(new LibraryService(new SteamScanner(steam), new MacAppScanner([apps])), new Launcher(processes), processes, xbox, youTube, store));
 var view = new DashboardView(dashboard);
 var window = new Window { Width = 1280, Height = 720, Content = view, SizeToContent = SizeToContent.Manual };
 window.Show();
@@ -167,6 +169,44 @@ Shoot("42", 1);
 window.MouseDown(new Point(1230, 300), Avalonia.Input.MouseButton.Left); Assert(dashboard.TabIndex == 2, "click on the next tab's edge");
 Assert(store.Read<Settings>("settings.json") is { Style: "Metro", Theme: "halo-4", Pins.Count: 1 }, "settings are saved");
 
+// Classic YouTube
+var sent = new List<string>();
+dashboard.PlayerCommand += sent.Add;
+dashboard.MoveToTab(1); dashboard.ActivateTile(8);
+Assert(dashboard.YouTube is null && dashboard.Dialog?.Input is not null, "asks for a key first");
+Shoot("50-youtube-key", 1);
+dashboard.TypeText("sample-key"); dashboard.Do(Command.Select);
+Wait(() => dashboard.YouTube is not null); Shoot("51-youtube-splash", 0.1); Shoot("51-youtube-splash", 1);
+Wait(() => dashboard.YouTube!.Screen == YouTubeScreen.Home, 5000); Shoot("52-youtube-home", 0.5);
+dashboard.Do(Command.Right); Assert(dashboard.YouTube!.GridIndex == 1, "next tile");
+dashboard.Do(Command.Select); Wait(() => dashboard.YouTube!.Videos.Count > 0); Shoot("53-youtube-videos", 1);
+dashboard.Do(Command.Right); dashboard.Do(Command.Right); Shoot("54-youtube-carousel", 0.05); Shoot("55-youtube-third", 1);
+dashboard.Do(Command.Select);
+Assert(dashboard.YouTube!.Playing is not null && view.PlayerArea is { Width: > 1279 }, "plays on the full screen");
+dashboard.Do(Command.Left); dashboard.Do(Command.X); Assert(sent.SequenceEqual(["rewind", "toggle"]), "player commands");
+dashboard.OnPlayerReport(new PlayerReport(63, 253, true));
+dashboard.Do(Command.Select); dashboard.Do(Command.Right); dashboard.Do(Command.Select);
+Assert(dashboard.Settings.WatchLater.Count == 1, "watch later");
+dashboard.Do(Command.Right); dashboard.Do(Command.Select); Shoot("56-youtube-menu", 1);
+Assert(view.PlayerArea is { Width: > 639 and < 641 }, "the video leaves room for the menu");
+dashboard.Do(Command.Back); Assert(!dashboard.YouTube!.MenuOpen, "back to full screen");
+dashboard.OnPlayerReport(new PlayerReport(Status: "blocked")); Assert(dashboard.YouTube!.MenuOpen, "hint when autoplay is blocked");
+dashboard.OnPlayerReport(new PlayerReport(Status: "error 150")); Shoot("57-youtube-error", 1);
+Assert(dashboard.Dialog is not null && dashboard.YouTube!.Playing is null, "error closes the player");
+dashboard.Do(Command.Back);
+dashboard.Do(Command.Select); dashboard.OnPlayerReport(new PlayerReport(Status: "ended")); Assert(dashboard.YouTube!.Screen == YouTubeScreen.Videos, "back to the list at the end");
+dashboard.Do(Command.Y); dashboard.TypeText("cat video"); dashboard.Do(Command.Select); Wait(() => dashboard.YouTube!.Videos.Count > 0); Shoot("58-youtube-search", 1);
+dashboard.Do(Command.X);
+dashboard.Do(Command.NextTab); Wait(() => dashboard.YouTube!.Grid.Count > 0); Shoot("59-youtube-channels", 1);
+for (var i = 0; i < 3; i++) dashboard.Do(Command.Right);
+dashboard.Do(Command.Down); dashboard.Do(Command.Select); Assert(dashboard.YouTube!.Screen == YouTubeScreen.Shelves, "view all"); Shoot("60-youtube-view-all", 1);
+dashboard.Do(Command.Select); Wait(() => dashboard.YouTube!.Videos.Count > 0); dashboard.Do(Command.Back);
+Assert(dashboard.YouTube!.Screen == YouTubeScreen.Shelves, "back to the channels"); dashboard.Do(Command.Back);
+dashboard.Do(Command.NextTab); Wait(() => dashboard.YouTube!.Grid[0].Thumbnail is not null); Shoot("61-youtube-later", 0.5); Thread.Sleep(300); Shoot("61-youtube-later", 0.5); Assert(dashboard.YouTube!.Grid.Count == 1, "saved video");
+dashboard.Do(Command.NextTab); Shoot("62-youtube-uploads", 1);
+dashboard.Do(Command.NextTab); Shoot("63-youtube-settings", 1);
+dashboard.Do(Command.Back); Assert(dashboard.YouTube is null, "exit");
+
 using (var sdl = new Sdl())
 {
     foreach (var sound in new[] { "open", "blade0", "select", "metro-tab" }) sdl.Play(sound, 0.7f);
@@ -199,9 +239,9 @@ static void Sample(string path, int width, int height)
     using var file = File.Create(path);
     bitmap.Encode(file, SkiaSharp.SKEncodedImageFormat.Png, 90);
 }
-void Wait(Func<bool> done)
+void Wait(Func<bool> done, int milliseconds = 2000)
 {
-    for (var i = 0; i < 200 && !done(); i++) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
+    for (var i = 0; i < milliseconds / 10 && !done(); i++) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
     Assert(done(), "timed out");
 }
 void await_(Task task) { Wait(() => task.IsCompleted); task.GetAwaiter().GetResult(); }
@@ -227,6 +267,10 @@ sealed class MemorySecrets : ISecretStore
 
 sealed class SampleApi : HttpMessageHandler
 {
+    private const string Picture = "avares://DashX360/Assets/Metro/forza.jpg";
+    private static string[] Ids(HttpRequestMessage request) =>
+        Uri.UnescapeDataString(request.RequestUri!.Query.Split("id=")[^1]).Split(',');
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
         var body = request.RequestUri!.AbsolutePath.Replace("/api/v2", "").Replace("/v2", "") switch
@@ -235,8 +279,11 @@ sealed class SampleApi : HttpMessageHandler
             "/titles/1" => """{"titles":[{"titleId":"11","name":"Sample Shooter 3","devices":["Xbox360"],"achievement":{"currentAchievements":31,"currentGamerscore":725,"totalGamerscore":1000},"titleHistory":{"lastTimePlayed":"2024-01-02T03:04:05Z"}},{"titleId":"22","name":"Sample Racing","devices":["XboxOne"],"achievement":{"currentAchievements":4,"currentGamerscore":90,"totalGamerscore":1000}}]}""",
             "/achievements/x360/1/title/11" => """{"achievements":[{"id":5,"name":"First Steps","description":"Finish the first mission on any difficulty.","unlocked":true,"gamerscore":25,"timeUnlocked":"2008-01-02T03:04:05Z"},{"id":6,"name":"Marksman","description":"Get 50 long shots.","unlocked":true,"gamerscore":50,"timeUnlocked":"2009-01-02T03:04:05Z"}]}""",
             "/friends" => """{"people":[{"xuid":"8","gamertag":"Amy","presenceState":"Offline","presenceText":"Last seen 2h ago"},{"xuid":"9","gamertag":"Zed","presenceState":"Online","presenceText":"Playing Sample Racing"},{"xuid":"7","gamertag":"Milo","presenceState":"Online","presenceText":"Home"}]}""",
+            "/youtube/v3/channels" => $$"""{"items":[{{string.Join(',', Ids(request).Select((id, i) => $$"""{"id":"{{id}}","snippet":{"title":"Sample Channel {{i + 1}}"},"statistics":{"subscriberCount":"{{(i + 1) * 1234567}}" } }"""))}}]}""",
+            "/youtube/v3/search" => $$"""{"items":[{{string.Join(',', Enumerable.Range(1, 9).Select(i => $$"""{"id":{"videoId":"found{{i}}" } }"""))}}]}""",
+            "/youtube/v3/videos" => $$"""{"items":[{{string.Join(',', Ids(request).Select((id, i) => $$"""{"id":"{{id}}","snippet":{"title":"Sample video {{i + 1}} with a title that needs two lines or more","channelTitle":"Sample Channel","channelId":"U1","publishedAt":"2012-07-15T07:46:32Z","thumbnails":{"medium":{"url":"{{Picture}}" } } },"status":{"privacyStatus":"public","embeddable":true,"madeForKids":false},"contentDetails":{"duration":"PT{{i + 1}}M13S","definition":"{{(i % 2 == 0 ? "hd" : "sd")}}"},"statistics":{"viewCount":"{{(i + 3) * 7654321}}" } }"""))}}]}""",
             _ => "{}",
         };
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{{\"content\":{body},\"code\":200}}") });
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(request.RequestUri.Host.EndsWith("googleapis.com") ? body : $"{{\"content\":{body},\"code\":200}}") });
     }
 }

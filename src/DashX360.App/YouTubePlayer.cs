@@ -1,0 +1,112 @@
+using System.Net;
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Platform;
+
+namespace DashX360.App;
+
+/// <summary>What the player page reports: its state, or a key that was pressed in it.</summary>
+public sealed record PlayerReport(double Current = 0, double Duration = 0, bool Playing = false, string Status = "", string? Key = null);
+
+/// <summary>
+/// YouTube's own embedded player in a web view. YouTube only plays for pages that say where they are from, so the page
+/// comes from a small server that answers on this Mac alone.
+/// </summary>
+public sealed class YouTubePlayer : IDisposable
+{
+    private readonly HttpListener _server;
+    private readonly byte[] _page;
+
+    public YouTubePlayer(string videoId, Action<PlayerReport> report, Action<Uri> openLink)
+    {
+        (_server, var address) = StartServer();
+        using (var asset = AssetLoader.Open(new Uri("avares://DashX360/Assets/YouTube/player.html")))
+        {
+            _page = new byte[asset.Length];
+            asset.ReadExactly(_page);
+        }
+        _ = ServeAsync();
+
+        View = new NativeWebView { Background = Avalonia.Media.Brushes.Black };
+        View.WebMessageReceived += (_, e) =>
+        {
+            try
+            {
+                if (e.Body is { } body && JsonSerializer.Deserialize<PlayerReport>(body, JsonSerializerOptions.Web) is { } message) report(message);
+            }
+            catch (JsonException exception)
+            {
+                Log.Write($"YouTube player: {exception.Message}");
+            }
+        };
+        View.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (e.Request is { Scheme: "https" } link) openLink(link);
+        };
+        View.Source = new Uri($"{address}?v={Uri.EscapeDataString(videoId)}");
+    }
+
+    public NativeWebView View { get; }
+
+    public async void Send(string command)
+    {
+        try
+        {
+            await View.InvokeScript($"command({JsonSerializer.Serialize(command)})");
+        }
+        catch (Exception e)
+        {
+            Log.Write($"YouTube player command {command}: {e.Message}"); // the page may still be loading
+        }
+    }
+
+    public static (HttpListener Server, string Address) StartServer()
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var address = $"http://localhost:{Random.Shared.Next(49152, 65536)}/";
+            var server = new HttpListener();
+            server.Prefixes.Add(address);
+            try
+            {
+                server.Start();
+                return (server, address);
+            }
+            catch (HttpListenerException) when (attempt < 20)
+            {
+                server.Close(); // the port is taken
+            }
+        }
+    }
+
+    private async Task ServeAsync()
+    {
+        try
+        {
+            while (_server.IsListening)
+            {
+                var context = await _server.GetContextAsync();
+                using var response = context.Response;
+                if (context.Request is not { HttpMethod: "GET", Url.AbsolutePath: "/" })
+                {
+                    response.StatusCode = 404;
+                    continue;
+                }
+                response.ContentType = "text/html; charset=utf-8";
+                response.ContentLength64 = _page.Length;
+                await response.OutputStream.WriteAsync(_page);
+            }
+        }
+        catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException)
+        {
+            if (_server.IsListening) Log.Write($"YouTube player page: {e.Message}");
+        }
+    }
+
+    public void Dispose()
+    {
+        View.Source = new Uri("about:blank"); // stops the sound at once
+        _server.Close();
+    }
+}

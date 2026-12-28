@@ -5,6 +5,7 @@ namespace DashX360.Core.Storage;
 public sealed class JsonStore(string folder)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private readonly Lock _writing = new();
 
     public static string DefaultFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "DashX360");
@@ -33,8 +34,12 @@ public sealed class JsonStore(string folder)
     public void Write<T>(string name, T value)
     {
         var path = Path.Combine(folder, name);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(value, Options));
-        File.Move(path + ".tmp", path, overwrite: true);
+        var text = JsonSerializer.Serialize(value, Options);
+        lock (_writing) // two requests can finish at the same moment and save the same file
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path + ".tmp", text);
+            File.Move(path + ".tmp", path, overwrite: true);
+        }
     }
 }

@@ -11,6 +11,9 @@ public sealed class MainWindow : Window
 {
     private readonly Dashboard _dashboard;
     private readonly DashboardView _view;
+    private readonly Panel _layers;
+    private YouTubePlayer? _player;
+    private string? _playing;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _timer;
     private Sdl? _sdl;
@@ -24,7 +27,9 @@ public sealed class MainWindow : Window
         Focusable = true;
 
         _dashboard = new Dashboard(services);
-        Content = _view = new DashboardView(_dashboard);
+        _view = new DashboardView(_dashboard);
+        Content = _layers = new Panel { Children = { _view } };
+        _dashboard.PlayerCommand += command => _player?.Send(command);
         _view.FilmEnded += OpenBlades;
         _dashboard.FilmRequested += PlayFilm;
         _dashboard.Changed += OnChanged;
@@ -55,6 +60,7 @@ public sealed class MainWindow : Window
         Closed += (_, _) =>
         {
             _timer.Stop();
+            _player?.Dispose();
             _sdl?.Dispose();
         };
     }
@@ -80,6 +86,7 @@ public sealed class MainWindow : Window
         if (!IsActive) return;
         var now = _clock.Elapsed.TotalSeconds;
         _view.Advance(now);
+        if (_player is not null) UpdatePlayer(); // follows the window size
         CountFrame(now);
     }
 
@@ -91,8 +98,56 @@ public sealed class MainWindow : Window
             _appliedFullScreen = _dashboard.Settings.FullScreen;
             WindowState = state;
         }
+        UpdatePlayer();
         _view.InvalidateVisual();
     }
+
+    /// <summary>The video is a system view that always covers the dashboard, so it exists only while a video plays and is moved out of the way of menus.</summary>
+    private void UpdatePlayer()
+    {
+        var video = _dashboard.YouTube?.Playing?.Id;
+        if (video != _playing)
+        {
+            _playing = video;
+            if (_player is { } old)
+            {
+                _player = null;
+                old.Dispose();
+                _layers.Children.Remove(old.View);
+                Focus();
+            }
+            if (video is null) return;
+            try
+            {
+                _player = new YouTubePlayer(video, OnPlayerReport, _dashboard.OpenPlayerLink);
+                _player.View.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                _player.View.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+                _layers.Children.Add(_player.View);
+            }
+            catch (Exception e)
+            {
+                Log.Write($"YouTube player: {e}");
+                _dashboard.OnPlayerFailed(e.Message);
+                return;
+            }
+        }
+        if (_player is { } player && _view.PlayerArea is { } area)
+            (player.View.Margin, player.View.Width, player.View.Height) = (new Avalonia.Thickness(area.X, area.Y, 0, 0), area.Width, area.Height);
+    }
+
+    private void OnPlayerReport(PlayerReport report)
+    {
+        if (report.Key is null) _dashboard.OnPlayerReport(report);
+        else if (WebKeys.TryGetValue(report.Key, out var command)) _dashboard.Do(command);
+    }
+
+    /// <summary>Keys pressed while the web view has the focus, by their browser names.</summary>
+    private static readonly Dictionary<string, Command> WebKeys = new()
+    {
+        ["ArrowUp"] = Command.Up, ["ArrowDown"] = Command.Down, ["ArrowLeft"] = Command.Left, ["ArrowRight"] = Command.Right,
+        ["Enter"] = Command.Select, [" "] = Command.Select, ["Escape"] = Command.Back, ["Backspace"] = Command.Back, ["b"] = Command.Back,
+        ["x"] = Command.X, ["y"] = Command.Y,
+    };
 
     private bool? _appliedFullScreen;
 

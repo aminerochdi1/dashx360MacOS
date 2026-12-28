@@ -215,6 +215,12 @@ public sealed partial class DashboardView : Control
         using var clip = context.PushClip(new Rect(0, 0, 1920, 1080));
         using var quality = context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality });
 
+        if (_dashboard.YouTube is { } youTube)
+        {
+            DrawYouTube(context, youTube);
+            if (_dashboard.Dialog is { } message) DrawDialog(context, message);
+            return;
+        }
         var progress = Math.Clamp((_now - _pageStart) / PageSeconds, 0, 1);
         var expansion = _pageOpen ? Ease(progress) : 1 - Ease(progress);
         if (expansion < 1 && _dashboard.IsMetro) DrawMetro(context);

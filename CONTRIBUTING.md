@@ -42,10 +42,11 @@ For something large, open an [issue](https://github.com/aminerochdi1/dashx360Mac
 
 | Folder | What it does |
 |---|---|
-| `src/DashX360.Core` | Steam and Mac app scan, launching, settings, Xbox data. No interface. |
-| `src/DashX360.App/Dashboard*.cs` | What the dashboard does: pages, dialogs, Metro tiles |
+| `src/DashX360.Core` | Steam and Mac app scan, launching, settings, Xbox and YouTube data. No interface. |
+| `src/DashX360.App/Dashboard*.cs` | What the dashboard does: pages, dialogs, Metro tiles, Classic YouTube |
 | `src/DashX360.App/DashboardView*.cs` | How it is drawn |
 | `src/DashX360.App/Sdl.cs` | Controllers and sounds |
+| `src/DashX360.App/YouTubePlayer.cs` | The web view that plays videos, with `Assets/YouTube/player.html` |
 | `src/DashX360.Cli` | The library and Xbox parts as Terminal commands |
 | `tests` | Core tests, and the program that draws every screen |
 | `tools` | Scripts that prepare artwork and startup videos |

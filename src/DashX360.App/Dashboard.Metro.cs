@@ -19,6 +19,7 @@ public sealed partial class Dashboard
 
     public void ToggleStyle()
     {
+        if (YouTube is not null) return;
         Pages.Clear();
         Save(Settings with { Style = IsMetro ? "Blades" : "Metro" });
         Sound?.Invoke("menu");
@@ -109,7 +110,7 @@ public sealed partial class Dashboard
                 Own(home, 2, new(644, 296, 233, 133, "Maroon 5", OpenApp("Music")) { Art = "maroon5" }),
                 Own(home, 3, new(879, 31, 179, 131, "Dance Central", FindGame("dance")) { Art = "kinect", TextSize = 16 }),
                 Own(home, 4, new(879, 164, 179, 131, "Sports", Open("https://www.espn.com/")) { Art = "sports", TextSize = 16, Strip = 0xFF6F1414 }),
-                new(879, 297, 179, 131, "", Open("https://www.youtube.com/")) { Art = "youtube" },
+                new(879, 297, 179, 131, "", OpenYouTube) { Art = "youtube" },
             ]),
             new("social", "social", 388, 86,
             [
@@ -151,7 +152,7 @@ public sealed partial class Dashboard
                 new(236, 226, 148, 148, "Browse\nApps", OpenApp("App Store")) { Icon = "appmarket", TextSize = 20 },
                 Own(apps, 0, new(386, 76, 306, 298, "HBO GO", Open("https://www.hbo.com/")) { Art = "hbo", TextSize = 19 }),
                 Own(apps, 1, new(694, 76, 158, 148, "Netflix", Open("https://www.netflix.com/")) { Art = "netflix" }),
-                new(854, 76, 188, 148, "", Open("https://www.youtube.com/")) { Art = "youtubeapps" },
+                new(854, 76, 188, 148, "", OpenYouTube) { Art = "youtubeapps" },
                 Own(apps, 2, new(694, 226, 158, 148, "Dexter", OpenApp("TV")) { Art = "dexter" }),
                 Own(apps, 3, new(854, 226, 188, 148, "ESPN", Open("https://www.espn.com/")) { Art = "sports", Strip = 0xFF6F1414 }),
             ]),

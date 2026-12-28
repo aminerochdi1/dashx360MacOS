@@ -2,19 +2,23 @@ using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Storage;
 using DashX360.Core.Xbox;
+using DashX360.Core.YouTube;
 
 namespace DashX360.App;
 
-public sealed record Services(LibraryService Library, Launcher Launcher, IProcessRunner Processes, XboxService Xbox, JsonStore Store)
+public sealed record Services(LibraryService Library, Launcher Launcher, IProcessRunner Processes, XboxService Xbox, YouTubeService YouTube, JsonStore Store)
 {
     public static Services CreateDefault()
     {
         var store = new JsonStore(JsonStore.DefaultFolder);
         var runner = new ProcessRunner();
+        var keychain = new KeychainStore();
+        var http = new HttpClient(XboxService.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) };
         return new Services(
             new LibraryService(new SteamScanner(SteamScanner.DefaultRoot), new MacAppScanner(MacAppScanner.DefaultFolders)),
             new Launcher(runner), runner,
-            new XboxService(new HttpClient(XboxService.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) }, store, new KeychainStore(), TimeProvider.System),
+            new XboxService(http, store, keychain, TimeProvider.System),
+            new YouTubeService(http, store, keychain, TimeProvider.System),
             store);
     }
 }
@@ -37,6 +41,8 @@ public sealed record Settings
     public string Theme { get; init; } = "";
     /// <summary>Ids of pinned items, in the order they were pinned.</summary>
     public List<string> Pins { get; init; } = [];
+    /// <summary>YouTube video ids, last saved first.</summary>
+    public List<string> WatchLater { get; init; } = [];
     /// <summary>Item ids, most recent first.</summary>
     public List<string> Recent { get; init; } = [];
     /// <summary>Items the user moved between Games and Apps.</summary>

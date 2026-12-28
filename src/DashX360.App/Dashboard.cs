@@ -50,6 +50,7 @@ public sealed partial class Dashboard
     public void Do(Command command)
     {
         if (Dialog is not null) DoDialog(Dialog, command);
+        else if (YouTube is { } youTube) DoYouTube(youTube, command);
         else if (Page is not null) DoPage(Page, command);
         else if (IsMetro) DoMetro(command);
         else DoHome(command);
@@ -124,6 +125,7 @@ public sealed partial class Dashboard
             new("Music", "music", () => OpenExternal("-a", "Music")),
             new("Pictures", "pictures", () => OpenExternal("-a", "Photos")),
             new("Videos", "videos", () => OpenExternal("-a", "TV")),
+            new("YouTube", "videos", OpenYouTube),
             new("Applications", "store", () => OpenLibrary(2)),
         ]),
         new("system", "System", 0x8F58D6, 0x905BD4, BuildSystemRows()),

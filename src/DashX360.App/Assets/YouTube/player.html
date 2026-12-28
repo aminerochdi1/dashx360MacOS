@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>DashX360 YouTube</title>
+<style>
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+const query = new URLSearchParams(location.search);
+let player, ready = false, status = "Loading...";
+
+// The app adds invokeCSharpAction once the page has loaded.
+const send = message => { if (typeof invokeCSharpAction === "function") invokeCSharpAction(JSON.stringify(message)); };
+const report = () => send({
+  current: ready ? player.getCurrentTime() || 0 : 0,
+  duration: ready ? player.getDuration() || 0 : 0,
+  playing: ready && player.getPlayerState() === YT.PlayerState.PLAYING,
+  status
+});
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("player", {
+    videoId: query.get("v"),
+    playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, color: "white", origin: location.origin },
+    events: {
+      onReady() { ready = true; status = ""; player.playVideo(); report(); },
+      onStateChange(event) {
+        if (event.data === YT.PlayerState.PLAYING) status = "";
+        if (event.data === YT.PlayerState.ENDED) status = "ended";
+        report();
+      },
+      onAutoplayBlocked() { status = "blocked"; report(); },
+      onError(event) { status = "error " + event.data; report(); }
+    }
+  });
+}
+
+// Called from the app.
+function command(name) {
+  if (!ready) return;
+  const volume = player.getVolume();
+  switch (name) {
+    case "toggle": player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo(); break;
+    case "rewind": player.seekTo(Math.max(0, player.getCurrentTime() - 10), true); break;
+    case "forward": player.seekTo(Math.min(player.getDuration(), player.getCurrentTime() + 10), true); break;
+    case "pause": player.pauseVideo(); break;
+    case "louder": player.unMute(); player.setVolume(Math.min(100, volume + 10)); break;
+    case "quieter": player.setVolume(Math.max(0, volume - 10)); break;
+  }
+  report();
+}
+
+// Keys pressed while the page has the focus go to the app. A click in the player gives the focus back to the page.
+addEventListener("keydown", event => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); send({ key: event.key }); } });
+addEventListener("blur", () => setTimeout(() => {
+  if (document.activeElement && document.activeElement.tagName === "IFRAME") { document.activeElement.blur(); focus(); }
+}));
+
+const script = document.createElement("script");
+script.src = "https://www.youtube.com/iframe_api";
+script.onerror = () => { status = "error offline"; report(); };
+document.head.appendChild(script);
+setInterval(report, 500);
+</script>
+</body>
+</html>
