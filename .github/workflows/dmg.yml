@@ -1,6 +1,6 @@
 # Builds the disk image.
 #   Actions > DMG > Run workflow: the DMG is attached to the run for 14 days.
-#   Pushing a tag such as v1.0.1: the DMG is published as a release.
+#   Pushing a tag such as v1.0.0: the DMG is published as a release.
 name: DMG
 
 on:

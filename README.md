@@ -72,8 +72,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 - To publish a release: set the version in `packaging/Info.plist` and `src/DashX360.App/DashX360.App.csproj`, commit and
   push, then push a tag with the same version. The text comes from `packaging/RELEASE_NOTES.md`:
 
-      git tag v1.0.1
-      git push origin v1.0.1
+      git tag v1.0.0
+      git push origin v1.0.0
 
 ## Controls
 

@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>DashX360</AssemblyName>
     <RootNamespace>DashX360.App</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AvaloniaTelemetryOptOut>true</AvaloniaTelemetryOptOut>
