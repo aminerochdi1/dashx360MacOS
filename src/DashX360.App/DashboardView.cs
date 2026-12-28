@@ -10,7 +10,7 @@ namespace DashX360.App;
 /// <summary>
 /// Draws the whole dashboard. Blades use the original's 1920x1080 space; page content uses its 1280x720 space, scaled by 1.5.
 /// </summary>
-public sealed class DashboardView : Control
+public sealed partial class DashboardView : Control
 {
     private const double SlideSeconds = 0.200, SettleSeconds = 0.333, OpenSeconds = 1.167, PageSeconds = 0.25;
     private const int VisibleRows = 6;
@@ -27,6 +27,7 @@ public sealed class DashboardView : Control
     ];
 
     private static readonly Typeface Font = new(new FontFamily("avares://DashX360/Assets/Fonts#Open Sans"));
+    private static readonly Typeface LightFont = new(new FontFamily("avares://DashX360/Assets/LightFont#Open Sans Light"));
 
     private readonly Dashboard _dashboard;
     private readonly ImageCache _images;
@@ -82,6 +83,7 @@ public sealed class DashboardView : Control
             return;
         }
         if (double.IsNaN(_openedAt)) _openedAt = seconds;
+        AdvanceMetro();
         if (_from >= 0 && _now - _slideStart >= SettleSeconds) _from = -1;
         if (_from < 0 && _shown != _dashboard.BladeIndex)
         {
@@ -157,11 +159,11 @@ public sealed class DashboardView : Control
     private enum Align { Left, Center, Right }
 
     private static double Write(DrawingContext context, string text, double x, double y, double size, uint color,
-        double width = 0, Align align = Align.Left, int lines = 1, double lineHeight = 0, bool shadow = false)
+        double width = 0, Align align = Align.Left, int lines = 1, double lineHeight = 0, bool shadow = false, bool light = false)
     {
         FormattedText Build(IBrush brush)
         {
-            var result = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Font, size, brush);
+            var result = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, light ? LightFont : Font, size, brush);
             if (width > 0)
             {
                 result.MaxTextWidth = width;
@@ -215,7 +217,8 @@ public sealed class DashboardView : Control
 
         var progress = Math.Clamp((_now - _pageStart) / PageSeconds, 0, 1);
         var expansion = _pageOpen ? Ease(progress) : 1 - Ease(progress);
-        if (expansion < 1) DrawHome(context, expansion);
+        if (expansion < 1 && _dashboard.IsMetro) DrawMetro(context);
+        else if (expansion < 1) DrawHome(context, expansion);
         if (_dashboard.Page is { } page) DrawPage(context, page, expansion);
         if (_dashboard.Dialog is { } dialog) DrawDialog(context, dialog);
     }
@@ -461,10 +464,13 @@ public sealed class DashboardView : Control
         Write(context, letter.ToString(), x, y - 10, 14, 0xF2FFFFFF, align: Align.Center);
     }
 
+    private uint PageInk => _dashboard.IsMetro ? White : Ink;
+
     private void DrawRow(DrawingContext context, Rect area, Row row, bool selected, double size, double icon, Action run)
     {
         context.FillRectangle(Fill(0x6A315C2E), new Rect(area.X, area.Bottom - 1, area.Width, 1));
-        if (selected)
+        if (selected && _dashboard.IsMetro) context.FillRectangle(TileGreen, area);
+        else if (selected)
         {
             context.DrawRectangle(Linear(false, (Color.FromUInt32(0xFAFFFFFF), 0), (Color.FromUInt32(0xEEF5F0EA), 0.44), (Color.FromUInt32(0xDDE7E4DB), 1)),
                 new Pen(Fill(0x6E7D857B)), area, 4, 4);
@@ -475,8 +481,8 @@ public sealed class DashboardView : Control
         {
             Picture(context, _images.Get(row.Image) ?? _images.Icon(row.Icon), picture);
             var textTop = area.Center.Y - size * 0.68;
-            var right = Write(context, row.Right, area.Right - 12, textTop, size * 0.9, Ink, align: Align.Right);
-            Write(context, row.Title, area.X + 68, textTop, size, Ink, area.Width - 68 - 24 - right);
+            var right = Write(context, row.Right, area.Right - 12, textTop, size * 0.9, PageInk, align: Align.Right);
+            Write(context, row.Title, area.X + 68, textTop, size, PageInk, area.Width - 68 - 24 - right);
         }
         Target(area, run);
     }
@@ -488,11 +494,20 @@ public sealed class DashboardView : Control
         _local = Matrix.CreateScale(1.5, 1.5);
         using var transform = context.PushTransform(_local);
         using var fade = context.PushOpacity(Math.Max(0, 1.5 * opacity - 0.5));
-        var blade = _dashboard.Blade;
         var full = new Rect(0, 0, 1280, 720);
-        context.DrawImage(_ambient.Draw(blade.Accent, _now), full);
-        context.FillRectangle(Radial(0.55, 0.35, 0.72, 0.65, (0x70FFFFFF, 0), (0x00FFFFFF, 1)), full);
-        var dark = Fill(Blend(blade.Accent, Colors.Black, 0.45).ToUInt32() & 0x00FFFFFF | 0x78000000);
+        var dark = Fill(0x60000000);
+        if (_dashboard.IsMetro)
+        {
+            DrawBackground(context, page is { Section: "games", Tab: 2 } ? "apps" : page.Section);
+            context.FillRectangle(Fill(0xA0101312), full);
+        }
+        else
+        {
+            var blade = _dashboard.Blade;
+            context.DrawImage(_ambient.Draw(blade.Accent, _now), full);
+            context.FillRectangle(Radial(0.55, 0.35, 0.72, 0.65, (0x70FFFFFF, 0), (0x00FFFFFF, 1)), full);
+            dark = Fill(Blend(blade.Accent, Colors.Black, 0.45).ToUInt32() & 0x00FFFFFF | 0x78000000);
+        }
         context.FillRectangle(dark, new Rect(0, 0, 1280, 90));
         context.FillRectangle(dark, new Rect(0, 604, 1280, 116));
         Write(context, page.Title, 176, 44, 30, 0xF4FFFFFF, 900, shadow: true);
@@ -508,11 +523,11 @@ public sealed class DashboardView : Control
 
         if (page.Rows.Count == 0)
         {
-            Write(context, page.Status, 176, 170, 24, Ink, 900, lines: 6, lineHeight: 34);
+            Write(context, page.Status, 176, 170, 24, PageInk, 900, lines: 6, lineHeight: 34);
         }
         else
         {
-            if (page.Status.Length > 0) Write(context, page.Status, 176, 106, 19, Ink, 940);
+            if (page.Status.Length > 0) Write(context, page.Status, 176, 106, 19, PageInk, 940);
             var first = Math.Clamp(page.Index - VisibleRows / 2, 0, Math.Max(0, page.Rows.Count - VisibleRows));
             for (var i = first; i < Math.Min(first + VisibleRows, page.Rows.Count); i++)
             {
@@ -520,7 +535,7 @@ public sealed class DashboardView : Control
                 DrawRow(context, new Rect(160, 156 + (i - first) * 62, 488, 62), page.Rows[i], i == page.Index, 24, 44,
                     () => _dashboard.ActivatePageRow(index));
             }
-            Write(context, $"{page.Index + 1} of {page.Rows.Count}", 648, 540, 18, Ink, align: Align.Right);
+            Write(context, $"{page.Index + 1} of {page.Rows.Count}", 648, 540, 18, PageInk, align: Align.Right);
             DrawDetail(context, page.Rows[page.Index]);
         }
 
@@ -554,11 +569,11 @@ public sealed class DashboardView : Control
     {
         var panel = new Rect(668, 156, 450, 372);
         context.DrawRectangle(Fill(0x38FFFFFF), new Pen(Fill(0x66265A28), 2), panel, 8, 8);
-        Write(context, row.Heading, 686, 168, 25, Ink, 414);
+        Write(context, row.Heading, 686, 168, 25, PageInk, 414);
         context.FillRectangle(Fill(0x2CFFFFFF), new Rect(669, 216, 448, 116));
         Picture(context, _images.Get(row.Image) ?? _images.Icon(row.Icon), new Rect(686, 222, 104, 104));
-        Write(context, row.Title, 806, 230, 24, Ink, 296, lines: 2, lineHeight: 32);
-        Write(context, row.Detail, 686, 346, 20, Ink, 414, lines: 6, lineHeight: 28);
+        Write(context, row.Title, 806, 230, 24, PageInk, 296, lines: 2, lineHeight: 32);
+        Write(context, row.Detail, 686, 346, 20, PageInk, 414, lines: 6, lineHeight: 28);
     }
 
     private void DrawDialog(DrawingContext context, Dialog dialog)
@@ -578,8 +593,8 @@ public sealed class DashboardView : Control
             var field = new Rect(344, 372, 592, 44);
             context.DrawRectangle(Brushes.White, new Pen(Fill(0xFF2F8F22), 2), field, 4, 4);
             // Only the end of the key is shown, enough to recognise it.
-            var masked = input.Length <= 4 ? new string('•', input.Length) : new string('•', Math.Min(input.Length - 4, 40)) + input[^4..];
-            Write(context, input.Length == 0 ? "Paste with Command V, or type the key" : masked, 356, 380, 20, input.Length == 0 ? 0xFF7A7A7A : Ink, 570);
+            var masked = !dialog.Masked ? input : input.Length <= 4 ? new string('•', input.Length) : new string('•', Math.Min(input.Length - 4, 40)) + input[^4..];
+            Write(context, input.Length == 0 ? dialog.Placeholder : masked, 356, 380, 20, input.Length == 0 ? 0xFF7A7A7A : Ink, 570);
         }
         var x = 936.0;
         if (dialog.SelectLabel.Length > 0) Button('A', dialog.SelectLabel, Command.Select);

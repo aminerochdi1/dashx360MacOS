@@ -115,6 +115,7 @@ public sealed class MainWindow : Window
 
     private void PlaySound(string name)
     {
+        if (_dashboard.IsMetro) name = name == "open" ? "metro-menu" : "metro-" + name;
         if (_dashboard.Settings.Gain > 0) _sdl?.Play(name, _dashboard.Settings.Gain);
     }
 
@@ -149,6 +150,7 @@ public sealed class MainWindow : Window
             if (e.Key == Key.V && typing) _ = PasteAsync();
             else if (e.Key == Key.O && typing) _dashboard.Do(Command.Y); // plain letters go into the key field
             else if (e.Key == Key.F) _dashboard.ToggleFullScreen();
+            else if (e.Key == Key.D && _dashboard.Dialog is null) _dashboard.ToggleStyle();
             else e.Handled = false;
             return;
         }

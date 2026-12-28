@@ -25,6 +25,11 @@ foreach (var (id, name) in new[] { ("220", "Half-Life 2"), ("400", "Portal"), ("
     File.WriteAllText(Path.Combine(steam, $"steamapps/appmanifest_{id}.acf"),
         $"\"AppState\" {{ \"appid\" \"{id}\" \"name\" \"{name}\" \"StateFlags\" \"4\" \"installdir\" \"{name}\" }}");
 }
+// A Steam picture and an app icon, to see both kinds of tile.
+var cache = Path.Combine(steam, "appcache/librarycache");
+Directory.CreateDirectory(cache);
+foreach (var (id, name, width, height) in new[] { ("289070", "library_hero", 1920, 620), ("1145360", "library_hero", 1920, 620), ("220", "library_600x900", 600, 900) })
+    Sample(Path.Combine(cache, $"{id}_{name}.png"), width, height);
 foreach (var name in new[] { "Safari", "Blender", "Visual Studio Code" })
 {
     Directory.CreateDirectory(Path.Combine(apps, name + ".app/Contents"));
@@ -81,11 +86,11 @@ Shoot("10-live", 1);
 dashboard.Do(Command.Left); Shoot("11-marketplace", 1);
 dashboard.MoveToBlade(3); Shoot("12-media", 2);
 dashboard.Do(Command.Right); Shoot("13-system", 1);
-for (var i = 0; i < 3; i++) dashboard.Do(Command.Down);
+for (var i = 0; i < 4; i++) dashboard.Do(Command.Down);
 dashboard.Do(Command.Select); Shoot("13b-films", 1);
 dashboard.Do(Command.Down); dashboard.Do(Command.Select);
 Assert(dashboard.Settings.StartupFilm == Film.All[2].Id, "choose a film");
-dashboard.Do(Command.Back); Shoot("13c-system", 1); for (var i = 0; i < 3; i++) dashboard.Do(Command.Up);
+dashboard.Do(Command.Back); Shoot("13c-system", 1); for (var i = 0; i < 4; i++) dashboard.Do(Command.Up);
 dashboard.MoveToBlade(2); Shoot("14-games", 2);
 dashboard.Do(Command.Select); Shoot("15-page-opening", 0.05); Shoot("16-library", 1);
 for (var i = 0; i < 5; i++) dashboard.Do(Command.Down);
@@ -111,12 +116,60 @@ window.MouseDown(new Point(1165, 300), Avalonia.Input.MouseButton.Left);
 Assert(dashboard.BladeIndex == 4, "click on a blade");
 Shoot("26-clicked", 3);
 var volume = dashboard.Settings.Volume;
-window.MouseDown(new Point(300 + 143, 118 + 42 * 2 + 20), Avalonia.Input.MouseButton.Left);
+window.MouseDown(new Point(300 + 143, 118 + 42 * 3 + 20), Avalonia.Input.MouseButton.Left);
 Assert(dashboard.Settings.Volume != volume, "click on a row");
+
+// Metro
+dashboard.ToggleStyle();
+Assert(dashboard.IsMetro && dashboard.TabIndex == 1, "metro opens on home");
+Shoot("30-metro-home", 2); Thread.Sleep(500); Shoot("30-metro-home", 0.5);
+dashboard.Do(Command.Right); Shoot("31-metro-feature", 1);
+Assert(dashboard.TileIndex == 3, "right of Open Tray is the big tile");
+dashboard.Do(Command.Down); Assert(dashboard.TileIndex == 4, "below it");
+dashboard.Do(Command.Up); dashboard.Do(Command.Right); dashboard.Do(Command.Right);
+Assert(dashboard.TabIndex == 2 && dashboard.TileIndex == 0, "past the edge is the next tab");
+Shoot("32-metro-slide", 0.21); Shoot("33-metro-social", 1);
+dashboard.Do(Command.Left); Assert(dashboard.TabIndex == 1 && dashboard.TileIndex == 6, "back at the right edge");
+for (var i = 0; i < dashboard.Tabs.Count; i++)
+{
+    dashboard.MoveToTab(i);
+    Shoot($"34-metro-{dashboard.Tabs[i].Key}", 1.5);
+    // Every tile can be reached from the first one without leaving the tab.
+    var reached = new HashSet<int> { dashboard.TileIndex };
+    for (var random = new Random(1); reached.Count < dashboard.Tabs[i].Tiles.Count && random.Next() >= 0;)
+    {
+        dashboard.Do((Command)random.Next(4));
+        if (dashboard.TabIndex != i) dashboard.MoveToTab(i);
+        reached.Add(dashboard.TileIndex);
+        Assert(time++ < 100000, $"tiles of {dashboard.Tabs[i].Key}: only {string.Join(',', reached)}");
+    }
+}
+dashboard.MoveToTab(4); dashboard.Do(Command.Select); Shoot("35-metro-library", 1);
+dashboard.Do(Command.X); Assert(dashboard.Settings.Pins.Count == 1 && dashboard.Page!.Selected!.Right == "Pinned", "pin");
+dashboard.Do(Command.Back);
+dashboard.MoveToTab(1); dashboard.ActivateTile(1); Shoot("36-metro-pins", 1);
+Assert(dashboard.Page!.Rows.Count == 1 && dashboard.Tabs[1].Tiles[3].Label == dashboard.Page.Rows[0].Title, "the pin is the big tile");
+dashboard.Do(Command.Back);
+dashboard.MoveToTab(2); dashboard.ActivateTile(1); Shoot("37-metro-themes", 1);
+dashboard.Do(Command.Down); dashboard.Do(Command.Down); dashboard.Do(Command.Select); dashboard.Do(Command.Back);
+Assert(dashboard.Settings.Theme == "halo-4", "choose a theme");
+dashboard.MoveToTab(1); Shoot("38-metro-theme", 1); Thread.Sleep(500); Shoot("38-metro-theme", 1);
+dashboard.MoveToTab(0); dashboard.Do(Command.Select); dashboard.TypeText("half life"); dashboard.DeleteCharacter(); Shoot("39-metro-search", 1);
+for (var i = 0; i < 9; i++) dashboard.DeleteCharacter();
+dashboard.TypeText("portal 2"); dashboard.Do(Command.Select); Shoot("40-metro-results", 1);
+Assert(dashboard.Page!.Rows.Count == 2, "one game and the web search");
+dashboard.Do(Command.Back);
+dashboard.MoveToTab(7); dashboard.ActivateTile(0); Shoot("41-metro-system", 1);
+dashboard.Do(Command.Back);
+Shoot("42", 1);
+window.MouseDown(new Point(313, 130), Avalonia.Input.MouseButton.Left); Assert(dashboard.TabIndex == 1, "click on a tab");
+Shoot("42", 1);
+window.MouseDown(new Point(1230, 300), Avalonia.Input.MouseButton.Left); Assert(dashboard.TabIndex == 2, "click on the next tab's edge");
+Assert(store.Read<Settings>("settings.json") is { Style: "Metro", Theme: "halo-4", Pins.Count: 1 }, "settings are saved");
 
 using (var sdl = new Sdl())
 {
-    foreach (var sound in new[] { "open", "blade0", "select" }) sdl.Play(sound, 0.7f);
+    foreach (var sound in new[] { "open", "blade0", "select", "metro-tab" }) sdl.Play(sound, 0.7f);
     Assert(sdl.Poll(true, DateTime.UtcNow).Count == 0, "no controller input");
 }
 
@@ -132,6 +185,19 @@ void Shoot(string name, double seconds)
     for (var left = seconds; left > 0; left -= 0.25) view.Advance(time += Math.Min(0.25, left));
     Dispatcher.UIThread.RunJobs();
     window.CaptureRenderedFrame()!.Save(Path.Combine(output, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+}
+static void Sample(string path, int width, int height)
+{
+    using var bitmap = new SkiaSharp.SKBitmap(width, height);
+    using var canvas = new SkiaSharp.SKCanvas(bitmap);
+    using var paint = new SkiaSharp.SKPaint();
+    for (var i = 0; i < 12; i++)
+    {
+        paint.Color = SkiaSharp.SKColor.FromHsv(200 + i * 10, 70, 35 + i * 5);
+        canvas.DrawCircle(width / 2f, height / 2f, width * (12 - i) / 18f, paint);
+    }
+    using var file = File.Create(path);
+    bitmap.Encode(file, SkiaSharp.SKEncodedImageFormat.Png, 90);
 }
 void Wait(Func<bool> done)
 {

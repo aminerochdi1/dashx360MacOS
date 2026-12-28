@@ -19,7 +19,27 @@ public sealed record Blade(string Key, string Title, uint Accent, uint Body, IRe
     public int Index { get; set; }
 }
 
-/// <summary>A full-screen list with a detail panel, opened from a blade.</summary>
+/// <param name="X">Left edge of the title.</param>
+public sealed record MetroTab(string Key, string Title, double X, double Width, IReadOnlyList<Tile> Tiles);
+
+/// <summary>A tile of the Metro dashboard: a picture with a label strip, or a white icon on green.</summary>
+public sealed record Tile(double X, double Y, double Width, double Height, string Label, Action Activate)
+{
+    public double CenterY => Y + Height / 2;
+    /// <summary>White icon, also shown until <see cref="Image"/> has loaded.</summary>
+    public string? Icon { get; init; }
+    public double IconSize { get; init; } = 58;
+    /// <summary>Name of a bundled picture.</summary>
+    public string? Art { get; init; }
+    /// <summary>File path of the user's own game or app picture.</summary>
+    public string? Image { get; init; }
+    /// <summary>The image is an app icon: shown whole on green instead of filling the tile.</summary>
+    public bool IsIcon { get; init; }
+    public double TextSize { get; init; } = 17;
+    public uint Strip { get; init; } = 0xC9000000;
+}
+
+/// <summary>A full-screen list with a detail panel, opened from a blade or tile.</summary>
 public sealed class ListPage(string title)
 {
     public string Title { get; set; } = title;
@@ -29,6 +49,8 @@ public sealed class ListPage(string title)
     public int Index { get; set; }
     /// <summary>Shown in place of the list when there are no rows, or above it as a notice.</summary>
     public string Status { get; set; } = "";
+    /// <summary>Which picture of a Metro theme is behind the list.</summary>
+    public string Section { get; init; } = "settings";
     public string SelectLabel { get; init; } = "Select";
     public string? XLabel { get; init; }
     public string? YLabel { get; init; }
@@ -49,7 +71,10 @@ public sealed class Dialog(string title, string message)
     public Action? OnY { get; init; }
     public Action? OnSelect { get; init; }
     public Action? OnBack { get; init; }
-    /// <summary>Not null for the API key dialog. Never shown in clear.</summary>
+    /// <summary>Not null when the dialog asks for text.</summary>
     public string? Input { get; set; }
+    /// <summary>The text is an API key and is never shown in clear.</summary>
+    public bool Masked { get; init; }
+    public string Placeholder { get; init; } = "";
     public bool Busy { get; set; }
 }

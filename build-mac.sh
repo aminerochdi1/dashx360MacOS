@@ -1,7 +1,13 @@
 #!/bin/bash
-# Builds DashX360 for Apple Silicon, installs it in ~/Applications and opens it. Needs the .NET 10 SDK.
+# Builds DashX360 for Apple Silicon. Needs the .NET 10 SDK.
+#   ./build-mac.sh         installs it in ~/Applications and opens it
+#   ./build-mac.sh --dmg   makes a disk image to share, in dist/
 set -euo pipefail
 cd "$(dirname "$0")"
+case "${1:-}" in
+  ""|--dmg) ;;
+  *) echo "Usage: ./build-mac.sh [--dmg]" >&2; exit 2 ;;
+esac
 
 if ! dotnet --list-sdks | grep -q '^10\.'; then
   echo "The .NET 10 SDK is missing. Get it from https://dotnet.microsoft.com/download/dotnet/10.0" >&2
@@ -20,12 +26,29 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$HOME/Applications"
 
 dotnet publish src/DashX360.App -c Release -r osx-arm64 --self-contained -p:DebugType=none -o "$app/Contents/MacOS"
 cp packaging/Info.plist "$app/Contents/Info.plist"
-# The app writes its logs next to this script, in logs/.
-plutil -insert LSEnvironment -xml "<dict/>" "$app/Contents/Info.plist"
-plutil -insert LSEnvironment.DASHX360_LOG_DIR -string "$PWD/logs" "$app/Contents/Info.plist"
+if [ "${1:-}" != "--dmg" ]; then
+  # The app writes its logs next to this script, in logs/. From a disk image it uses ~/Library/Logs/DashX360.
+  plutil -insert LSEnvironment -xml "<dict/>" "$app/Contents/Info.plist"
+  plutil -insert LSEnvironment.DASHX360_LOG_DIR -string "$PWD/logs" "$app/Contents/Info.plist"
+fi
 cp packaging/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp LICENSE NOTICE.md src/DashX360.App/Assets/Fonts/OFL.txt "$app/Contents/Resources/"
 xattr -cr "$app"
 codesign --force --deep --sign - "$app"
+
+if [ "${1:-}" = "--dmg" ]; then
+  version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+  image="DashX360-$version-arm64.dmg"
+  mkdir "$work/image"
+  ditto "$app" "$work/image/DashX360.app"
+  ln -s /Applications "$work/image/Applications"
+  cp LICENSE NOTICE.md "$work/image/"
+  hdiutil create -volname DashX360 -srcfolder "$work/image" -format UDZO "$work/$image"
+  mkdir -p dist
+  cp -f "$work/$image" "dist/$image"
+  echo "Disk image: $PWD/dist/$image"
+  exit 0
+fi
 
 installed="$HOME/Applications/DashX360.app"
 rm -rf "$installed"

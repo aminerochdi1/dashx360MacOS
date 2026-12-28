@@ -31,6 +31,12 @@ public sealed record Settings
     public string StartupFilm { get; init; } = "xbox-360-2005";
     /// <summary>Index into <see cref="Volumes"/>.</summary>
     public int Volume { get; init; } = 2;
+    /// <summary>"Blades" or "Metro".</summary>
+    public string Style { get; init; } = "Blades";
+    /// <summary>Background of the Metro dashboard: empty for the plain one, a bundled theme or a file name in the Themes folder.</summary>
+    public string Theme { get; init; } = "";
+    /// <summary>Ids of pinned items, in the order they were pinned.</summary>
+    public List<string> Pins { get; init; } = [];
     /// <summary>Item ids, most recent first.</summary>
     public List<string> Recent { get; init; } = [];
     /// <summary>Items the user moved between Games and Apps.</summary>

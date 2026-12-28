@@ -1,18 +1,67 @@
 # DashX360 for Mac
 
-Xbox 360 Blades dashboard for Apple Silicon Macs: a launcher for Steam games and Mac apps, with Xbox profile,
-achievements and friends.
+The Xbox 360 dashboards, Blades and Metro, as a launcher for Apple Silicon Macs: Steam games, Mac apps, and your Xbox
+profile, achievements and friends.
 
-Port of [DashX360](https://github.com/ZivvoZ/dashx360) by zivvoz, inspired by Microsoft's Xbox 360 dashboards. The
-graphics and sounds come from that project and belong to Microsoft; do not redistribute them. Open Sans is under the OFL.
+**Mac version by [Mohammed Amine Rochdi](https://github.com/aminerochdi1), based on
+[DashX360](https://github.com/ZivvoZ/dashx360) for Windows by [ZivvoZ](https://github.com/ZivvoZ).** Inspired by
+Microsoft's Xbox 360 dashboards. Unofficial fan project, not affiliated with Microsoft.
+
+| Metro | Blades |
+|---|---|
+| ![Metro home with the Halo 4 theme](docs/metro-theme.jpg) | ![Media blade](docs/blades-media.jpg) |
+| ![Metro social tab](docs/metro-social.jpg) | ![System blade](docs/blades-system.jpg) |
+| ![Startup videos](docs/startup-videos.jpg) | ![Achievements](docs/achievements.jpg) |
+
+## What it does
+
+- Two dashboards, Blades (2005) and Metro (2011). Switch under System, Dashboard Style, or with Command D.
+- Finds your Steam games and Mac apps, starts them, and comes back when you quit them.
+- Real gamertag, picture and Gamerscore, Xbox 360 and Xbox One achievements, friends and who is online. Several users.
+- Four startup videos to choose from, original sounds, themes, pins, search.
+- Controller, keyboard and mouse.
+
+Not there yet: Classic YouTube, the Guide, Now Playing.
 
 ## Install
 
-Needs the .NET 10 SDK and macOS 14 or later.
+You need an Apple Silicon Mac with macOS 14 or later.
 
-    ./build-mac.sh
+### From the disk image
 
-This builds the app, puts it in ~/Applications and opens it.
+If there is a DMG on the [Releases page](https://github.com/aminerochdi1/dashx360MacOS/releases):
+
+1. Open it and drag DashX360 to Applications.
+2. Open DashX360. macOS blocks it the first time, because the app is not signed with a paid Apple developer account.
+3. Open System Settings, Privacy & Security, scroll down and press **Open Anyway**
+   ([Apple's explanation](https://support.apple.com/en-us/102445)).
+
+### From the source
+
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (macOS, Arm64).
+2. Open Terminal (Command Space, type Terminal, press Return).
+3. Go to the folder where you want the project, for example your home folder:
+
+       cd ~
+
+4. Download the project and go into it:
+
+       git clone https://github.com/aminerochdi1/dashx360MacOS.git
+       cd dashx360MacOS
+
+   If macOS asks to install the command line developer tools, accept, wait, then run these again.
+5. Build it:
+
+       ./build-mac.sh
+
+This puts DashX360 in ~/Applications and opens it. To update later, from the same folder: `git pull`, then
+`./build-mac.sh` again.
+
+### Make a disk image
+
+    ./build-mac.sh --dmg
+
+The DMG is written to `dist/`. To share it, attach it to a new release on GitHub.
 
 ## Controls
 
@@ -25,6 +74,8 @@ This builds the app, puts it in ~/Applications and opens it.
 | Xbox Accounts, paste, remove | X | X |
 | Move between Games and Apps | Y | Y |
 | Open xbl.io, in the API key window | Y | Command O |
+| Pin or unpin, in the library | X | X |
+| Switch between Blades and Metro | | Command D |
 | Full screen | | Command F |
 
 ## Xbox data
@@ -43,9 +94,24 @@ Choose one under System, Startup Video. To add another (needs ffmpeg and Python)
 
     tools/add_startup_film.py my-film "My film" video.mp4 --end 10
 
+## Themes
+
+Metro only, under social, Themes. For your own, choose Add your own and put a 1920 x 1080 picture in the folder that
+opens.
+
 ## Development
 
     dotnet run --project tests/DashX360.Tests                  # core tests
     dotnet run --project tests/DashX360.Screens -- /tmp/screens  # draws every screen with sample data
     dotnet run --project src/DashX360.Cli -- scan              # library and Xbox commands in Terminal
     tools/prepare_assets.py <dashx360 clone>                   # rebuilds src/DashX360.App/Assets
+
+## Contributing
+
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send one.
+
+## License
+
+The code of the Mac version is under the [MIT license](LICENSE). The Xbox graphics, sounds and videos belong to Microsoft
+and are not covered by it. [NOTICE.md](NOTICE.md) has the credits and what applies to what. If you reuse this project,
+credit ZivvoZ's [DashX360](https://github.com/ZivvoZ/dashx360) and this version.

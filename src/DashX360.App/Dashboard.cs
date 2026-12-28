@@ -4,7 +4,7 @@ using DashX360.Core.Xbox;
 namespace DashX360.App;
 
 /// <summary>State and behaviour of the dashboard. Everything here runs on the UI thread; slow work goes through Task.Run.</summary>
-public sealed class Dashboard
+public sealed partial class Dashboard
 {
     private const string SettingsFile = "settings.json";
     private const int MaxRecent = 20;
@@ -20,6 +20,7 @@ public sealed class Dashboard
         Settings = services.Store.Read<Settings>(SettingsFile) ?? new Settings();
         Profile = services.Xbox.Active;
         Blades = BuildBlades();
+        Tabs = BuildTabs();
     }
 
     public event Action? Changed;
@@ -50,6 +51,7 @@ public sealed class Dashboard
     {
         if (Dialog is not null) DoDialog(Dialog, command);
         else if (Page is not null) DoPage(Page, command);
+        else if (IsMetro) DoMetro(command);
         else DoHome(command);
         Changed?.Invoke();
     }
@@ -133,19 +135,25 @@ public sealed class Dashboard
             { Heading = "Xbox Accounts", Detail = "Add an OpenXBL API key, switch between Xbox users, or remove one." },
         new("Full Screen", "settings", () => Save(Settings with { FullScreen = !Settings.FullScreen }))
             { Right = Settings.FullScreen ? "On" : "Off", Heading = "Full Screen", Detail = "Fill the whole display. You can also press Command F." },
-        new("Volume", "sound", () =>
-            {
-                Save(Settings with { Volume = (Settings.Volume + 1) % Settings.Volumes.Count });
-                Sound?.Invoke("select");
-            })
+        new("Dashboard Style", "store", ToggleStyle)
+            { Right = Settings.Style, Heading = "Dashboard Style", Detail = "Blades (2005) or Metro (2011). You can also press Command D." },
+        new("Volume", "sound", ChangeVolume)
             { Right = Settings.VolumeName, Heading = "Volume", Detail = "Dashboard sounds and startup videos: Off, Low, Medium or High. Games and apps are not affected." },
         new("Startup Video", "videos", OpenFilms)
             { Heading = "Startup Video", Detail = $"Choose the startup played when the dashboard opens.\n\nNow: {CurrentFilm?.Title ?? "Off"}" },
         new("Refresh Library", "refresh", () => _ = ScanAsync())
             { Heading = "Refresh Library", Detail = $"{_items.Count(i => KindOf(i) == ItemKind.Game)} games and {_items.Count(i => KindOf(i) == ItemKind.App)} apps found on this Mac." },
+        new("About", "arrivals", () => OpenExternal("https://github.com/aminerochdi1/dashx360MacOS"))
+            { Heading = "About DashX360", Detail = "Mac version by Mohammed Amine Rochdi.\n\nBased on DashX360 by ZivvoZ, inspired by Microsoft's Xbox 360 dashboards. Not affiliated with Microsoft." },
         new("Quit DashX360", "power", () => QuitRequested?.Invoke())
             { Heading = "Quit DashX360", Detail = "Go back to macOS." },
     ];
+
+    private void ChangeVolume()
+    {
+        Save(Settings with { Volume = (Settings.Volume + 1) % Settings.Volumes.Count });
+        Sound?.Invoke("select");
+    }
 
     private Film? CurrentFilm => Film.All.FirstOrDefault(f => f.Id == Settings.StartupFilm);
 
@@ -192,12 +200,16 @@ public sealed class Dashboard
     {
         Settings = settings;
         _services.Store.Write(SettingsFile, settings);
-        RefreshSystemBlade();
+        RefreshHome();
+        if (Page is { Title: "System" } page) _ = LoadAsync(page);
         Changed?.Invoke();
     }
 
-    private void RefreshSystemBlade() =>
+    private void RefreshHome()
+    {
         Blades = [.. Blades.Take(4), Blades[4] with { Rows = BuildSystemRows() }];
+        Tabs = BuildTabs();
+    }
 
     // Lists
 
@@ -282,8 +294,8 @@ public sealed class Dashboard
             _libraryStatus = "The library could not be read: " + e.Message;
             Log.Write($"Library error: {e}");
         }
-        RefreshSystemBlade();
-        if (Page is { Title: "Games Library" or "Played Games" } page) await LoadAsync(page);
+        RefreshHome();
+        if (Page is { Title: "Games Library" or "Played Games" or "My Pins" or "System" } page) await LoadAsync(page);
         Changed?.Invoke();
     }
 
@@ -291,7 +303,10 @@ public sealed class Dashboard
     {
         Tabs = ["All Games", "Steam", "Apps"],
         Tab = tab,
+        Section = "games",
         SelectLabel = "Play",
+        XLabel = "Pin / Unpin",
+        OnX = row => TogglePin((LibraryItem)row.Tag!),
         YLabel = "Move to Games / Apps",
         OnY = row => MoveItem((LibraryItem)row.Tag!),
         Load = page =>
@@ -310,6 +325,7 @@ public sealed class Dashboard
 
     private void OpenRecent() => Open(new ListPage("Played Games")
     {
+        Section = "games",
         SelectLabel = "Play",
         Load = page =>
         {
@@ -323,6 +339,7 @@ public sealed class Dashboard
     {
         Heading = item.Source == ItemSource.Steam ? "Steam Game" : KindOf(item) == ItemKind.Game ? "Mac Game" : "Mac App",
         Detail = item.Path,
+        Right = Settings.Pins.Contains(item.Id) ? "Pinned" : "",
         Image = item.CoverPath ?? item.IconPath,
         Tag = item,
     };
@@ -567,6 +584,8 @@ public sealed class Dashboard
             "Sign in at xbl.io with the Xbox user's Microsoft account and create a personal API key on your profile page (not an app key). Then paste it here.")
         {
             Input = "",
+            Masked = true,
+            Placeholder = "Paste with Command V, or type the key",
             SelectLabel = "Save",
             XLabel = "Paste",
             YLabel = "Open xbl.io",
@@ -581,7 +600,7 @@ public sealed class Dashboard
     public void TypeText(string text)
     {
         if (Dialog is not { Input: not null, Busy: false } dialog) return;
-        dialog.Input += string.Concat(text.Where(c => !char.IsControl(c) && !char.IsWhiteSpace(c)));
+        dialog.Input += string.Concat(text.Where(c => !char.IsControl(c) && !(dialog.Masked && char.IsWhiteSpace(c))));
         if (dialog.Input.Length > 200) dialog.Input = dialog.Input[..200];
         Changed?.Invoke();
     }

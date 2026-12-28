@@ -30,6 +30,7 @@ public sealed unsafe class Sdl : IDisposable
     {
         ["blade0"] = 0.22f, ["blade1"] = 0.22f, ["blade2"] = 0.22f, ["blade3"] = 0.22f,
         ["hover"] = 0.35f, ["select"] = 0.5f, ["back"] = 0.5f,
+        ["metro-tab"] = 0.49f, ["metro-select"] = 0.16f, ["metro-menu"] = 0.3f, ["metro-back"] = 0.17f,
     };
 
     private readonly bool _gamepads;
@@ -48,7 +49,8 @@ public sealed unsafe class Sdl : IDisposable
         if (SDL_Init(SDL_InitFlags.SDL_INIT_AUDIO)) _speaker = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, null);
         if (_speaker == 0) Log.Write($"Sounds are off: {SDL_GetError()}");
         else Log.Write("Sounds are on");
-        if (_speaker != 0) foreach (var name in (string[])["open", "select", "menu", "back", "hover", "blade0", "blade1", "blade2", "blade3"]) LoadSound("Sounds", name);
+        if (_speaker != 0) foreach (var name in (string[])["open", "select", "menu", "back", "hover", "blade0", "blade1", "blade2", "blade3",
+            "metro-tab", "metro-select", "metro-menu", "metro-back", "metro-hover"]) LoadSound("Sounds", name);
     }
 
     /// <summary>Returns the commands to run now. While inactive it only tracks buttons, so a press made in a game does nothing here.</summary>
