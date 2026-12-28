@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>dashx360</AssemblyName></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../DashX360.Core/DashX360.Core.csproj" /></ItemGroup>
+</Project>

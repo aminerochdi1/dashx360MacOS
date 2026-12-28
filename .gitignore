@@ -1,0 +1,9 @@
+bin/
+obj/
+.DS_Store
+*.log
+logs/
+_to_delete/*
+/_to_delete
+
+

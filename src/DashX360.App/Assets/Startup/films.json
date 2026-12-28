@@ -1,0 +1,26 @@
+[
+  {
+    "id": "xbox-2001",
+    "title": "Xbox (2001)",
+    "fps": 60,
+    "gain": 0.35
+  },
+  {
+    "id": "xbox-360-2005",
+    "title": "Xbox 360 (2005)",
+    "fps": 30,
+    "gain": 0.51
+  },
+  {
+    "id": "xbox-360-2010",
+    "title": "Xbox 360 (2010)",
+    "fps": 60,
+    "gain": 1
+  },
+  {
+    "id": "xbox-series-x",
+    "title": "Xbox Series X (2020)",
+    "fps": 30,
+    "gain": 0.27
+  }
+]
