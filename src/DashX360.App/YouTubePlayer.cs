@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Platform;
@@ -17,7 +18,7 @@ public sealed class YouTubePlayer : IDisposable
     private readonly HttpListener _server;
     private readonly byte[] _page;
 
-    public YouTubePlayer(string videoId, Action<PlayerReport> report, Action<Uri> openLink)
+    public YouTubePlayer(string videoId, string title, string details, Action<PlayerReport> report, Action<Uri> openLink)
     {
         (_server, var address) = StartServer();
         using (var asset = AssetLoader.Open(new Uri("avares://DashX360/Assets/YouTube/player.html")))
@@ -44,7 +45,7 @@ public sealed class YouTubePlayer : IDisposable
             e.Handled = true;
             if (e.Request is { Scheme: "https" } link) openLink(link);
         };
-        View.Source = new Uri($"{address}?v={Uri.EscapeDataString(videoId)}");
+        View.Source = new Uri($"{address}?v={Uri.EscapeDataString(videoId)}&title={Uri.EscapeDataString(title)}&details={Uri.EscapeDataString(details)}");
     }
 
     public NativeWebView View { get; }
@@ -60,6 +61,30 @@ public sealed class YouTubePlayer : IDisposable
             Log.Write($"YouTube player command {command}: {e.Message}"); // the page may still be loading
         }
     }
+
+    /// <summary>
+    /// Position of the mouse on the screen. The video does not tell the app when the mouse moves over it, so the window asks for it.
+    /// </summary>
+    public static (double X, double Y) Mouse()
+    {
+        if (!OperatingSystem.IsMacOS()) return default;
+        var now = CGEventCreate(0);
+        if (now == 0) return default;
+        var point = CGEventGetLocation(now);
+        CFRelease(now);
+        return (point.X, point.Y);
+    }
+
+    private readonly record struct CGPoint(double X, double Y);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern nint CGEventCreate(nint source);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern CGPoint CGEventGetLocation(nint value);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern void CFRelease(nint value);
 
     public static (HttpListener Server, string Address) StartServer()
     {

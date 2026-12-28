@@ -14,6 +14,9 @@ public sealed class MainWindow : Window
     private readonly Panel _layers;
     private YouTubePlayer? _player;
     private string? _playing;
+    private bool _menuOpen;
+    private (double X, double Y) _mouse;
+    private double _wokenAt;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _timer;
     private Sdl? _sdl;
@@ -86,8 +89,13 @@ public sealed class MainWindow : Window
         if (!IsActive) return;
         var now = _clock.Elapsed.TotalSeconds;
         _view.Advance(now);
-        if (_player is not null) UpdatePlayer(); // follows the window size
         CountFrame(now);
+        if (_player is null) return;
+        UpdatePlayer(); // follows the window size
+        var mouse = YouTubePlayer.Mouse();
+        if (mouse == _mouse || now - _wokenAt < 0.5) return;
+        (_mouse, _wokenAt) = (mouse, now);
+        _player.Send("wake"); // shows the control bar
     }
 
     private void OnChanged()
@@ -105,10 +113,11 @@ public sealed class MainWindow : Window
     /// <summary>The video is a system view that always covers the dashboard, so it exists only while a video plays and is moved out of the way of menus.</summary>
     private void UpdatePlayer()
     {
-        var video = _dashboard.YouTube?.Playing?.Id;
-        if (video != _playing)
+        var video = _dashboard.YouTube?.Playing;
+        if (video?.Id != _playing)
         {
-            _playing = video;
+            _playing = video?.Id;
+            _menuOpen = false;
             if (_player is { } old)
             {
                 _player = null;
@@ -119,7 +128,7 @@ public sealed class MainWindow : Window
             if (video is null) return;
             try
             {
-                _player = new YouTubePlayer(video, OnPlayerReport, _dashboard.OpenPlayerLink);
+                _player = new YouTubePlayer(video.Id, video.Title, $"{video.Channel}  |  {video.Published:d MMM yyyy}", OnPlayerReport, _dashboard.OpenPlayerLink);
                 _player.View.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 _player.View.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
                 _layers.Children.Add(_player.View);
@@ -130,6 +139,11 @@ public sealed class MainWindow : Window
                 _dashboard.OnPlayerFailed(e.Message);
                 return;
             }
+        }
+        if (_player is not null && _dashboard.YouTube is { } state && state.MenuOpen != _menuOpen)
+        {
+            _menuOpen = state.MenuOpen;
+            _player.Send(_menuOpen ? "menu" : "bar");
         }
         if (_player is { } player && _view.PlayerArea is { } area)
             (player.View.Margin, player.View.Width, player.View.Height) = (new Avalonia.Thickness(area.X, area.Y, 0, 0), area.Width, area.Height);

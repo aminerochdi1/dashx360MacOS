@@ -155,8 +155,8 @@ public sealed partial class DashboardView
             Write(context, label, area.X + 10, area.Bottom - 10 - 21 * (label.Contains('\n') ? 2 : 1), 15, White, 104, lines: 2, lineHeight: 21);
             Target(area, () => _dashboard.ActivatePlayerMenu(index));
         }
-        YouTubeHints(context, 66, ('A', "Select", Command.Select), ('B', "Full Screen", Command.Back), ('X', player.Playing ? "Pause" : "Play", Command.X));
-        Write(context, "Up and down: volume. In full screen, left and right: 10 seconds.", 1214, 658, 15, 0xFFAAAAAA, align: Align.Right);
+        YouTubeHints(context, 66, ('A', "Select", Command.Select), ('B', "Full Screen", Command.Back), ('X', player.Playing ? "Pause" : "Play", Command.X), ('Y', "Stop", Command.Y));
+        Write(context, "Up and down: volume", 1214, 658, 15, 0xFFAAAAAA, align: Align.Right);
     }
 
     // Parts

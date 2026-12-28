@@ -79,7 +79,7 @@ The DMG is written to `dist/`. To share it, attach it to a new release on GitHub
 | Pin or unpin, in the library | X | X |
 | Switch between Blades and Metro | | Command D |
 | Full screen | | Command F |
-| YouTube player: menu, play or pause | A, X | Return, X |
+| YouTube player: back, menu, play or pause | B, A, X | Esc, Return, X, or the buttons under the video |
 | YouTube player: 10 seconds, volume | Left and right, up and down | Arrows |
 
 ## Xbox data

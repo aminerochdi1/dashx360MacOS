@@ -389,6 +389,7 @@ public sealed partial class Dashboard
         switch (command)
         {
             case Command.X: PlayerCommand?.Invoke("toggle"); break;
+            case Command.Y when state.MenuOpen: StopPlayer(state); Sound?.Invoke("back"); break;
             case Command.Up: PlayerCommand?.Invoke("louder"); break;
             case Command.Down: PlayerCommand?.Invoke("quieter"); break;
             case Command.Left when !state.MenuOpen: PlayerCommand?.Invoke("rewind"); break;

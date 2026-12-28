@@ -6,23 +6,77 @@
 <title>DashX360 YouTube</title>
 <style>
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+body { display: flex; flex-direction: column; font: 15px "Helvetica Neue", sans-serif; color: #eee; user-select: none; -webkit-user-select: none; cursor: default; }
+#video { flex: 1; min-height: 0; }
 iframe { display: block; width: 100%; height: 100%; border: 0; }
+/* The bar takes its own space: YouTube does not allow anything on top of its player. */
+#bar { box-sizing: border-box; height: 104px; padding: 12px 28px 0; background: #0b0b0b; overflow: hidden; }
+#bar.hidden { display: none; }
+#about { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 14px; }
+#about small { color: #aaa; font-size: 14px; margin-left: 10px; }
+#controls { display: flex; align-items: center; gap: 10px; }
+button { font: inherit; color: #eee; background: #242424; border: 1px solid #444; border-radius: 4px; height: 36px; padding: 0 14px; white-space: nowrap; }
+button:hover { background: #eee; color: #111; }
+#toggle { min-width: 74px; }
+#line { flex: 1; height: 36px; display: flex; align-items: center; cursor: pointer; }
+#track { width: 100%; height: 6px; background: #555; border-radius: 3px; }
+#done { width: 0; height: 100%; background: #e62117; border-radius: 3px; }
+.time { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .wide { display: none; } }
 </style>
 </head>
 <body>
-<div id="player"></div>
+<div id="video"><div id="player"></div></div>
+<div id="bar">
+  <div id="about"><span id="title"></span><small id="details"></small></div>
+  <div id="controls">
+    <button data-key="Escape">&#8249; Back</button>
+    <button data-command="toggle" id="toggle">Play</button>
+    <button data-command="rewind">&minus;10 s</button>
+    <span class="time" id="current">0:00</span>
+    <div id="line"><div id="track"><div id="done"></div></div></div>
+    <span class="time" id="duration">0:00</span>
+    <button data-command="forward">+10 s</button>
+    <button data-command="quieter" class="wide">Vol &minus;</button>
+    <span class="time wide" id="volume">100%</span>
+    <button data-command="louder" class="wide">Vol +</button>
+    <button data-key="Enter">Menu</button>
+  </div>
+</div>
 <script>
 const query = new URLSearchParams(location.search);
 let player, ready = false, status = "Loading...";
 
 // The app adds invokeCSharpAction once the page has loaded.
 const send = message => { if (typeof invokeCSharpAction === "function") invokeCSharpAction(JSON.stringify(message)); };
-const report = () => send({
-  current: ready ? player.getCurrentTime() || 0 : 0,
-  duration: ready ? player.getDuration() || 0 : 0,
-  playing: ready && player.getPlayerState() === YT.PlayerState.PLAYING,
-  status
-});
+const element = id => document.getElementById(id);
+
+function report() {
+  const current = ready ? player.getCurrentTime() || 0 : 0;
+  const duration = ready ? player.getDuration() || 0 : 0;
+  const playing = ready && player.getPlayerState() === YT.PlayerState.PLAYING;
+  send({ current, duration, playing, status });
+
+  element("current").textContent = clock(current);
+  element("duration").textContent = clock(duration);
+  element("done").style.width = (duration > 0 ? 100 * current / duration : 0) + "%";
+  element("toggle").textContent = playing ? "Pause" : "Play";
+  if (ready) element("volume").textContent = Math.round(player.getVolume()) + "%";
+  // Hidden after a few seconds of playing, always there while paused. In the menu the app draws its own.
+  element("bar").classList.toggle("hidden", inMenu || playing && Date.now() > showUntil);
+}
+
+function clock(seconds) {
+  const all = Math.floor(seconds), two = n => String(n).padStart(2, "0");
+  const hours = Math.floor(all / 3600), minutes = Math.floor(all / 60) % 60;
+  return hours ? `${hours}:${two(minutes)}:${two(all % 60)}` : `${minutes}:${two(all % 60)}`;
+}
+
+let inMenu = false, showUntil = 0;
+const wake = () => { showUntil = Date.now() + 4000; };
+wake();
+element("title").textContent = query.get("title") || "";
+element("details").textContent = query.get("details") || "";
 
 function onYouTubeIframeAPIReady() {
   player = new YT.Player("player", {
@@ -43,6 +97,10 @@ function onYouTubeIframeAPIReady() {
 
 // Called from the app.
 function command(name) {
+  if (name === "menu") inMenu = true;
+  else if (name === "bar") inMenu = false;
+  wake();
+  report();
   if (!ready) return;
   const volume = player.getVolume();
   switch (name) {
@@ -57,6 +115,15 @@ function command(name) {
 }
 
 // Keys pressed while the page has the focus go to the app. A click in the player gives the focus back to the page.
+for (const button of document.querySelectorAll("button"))
+  button.addEventListener("click", () => button.dataset.key ? send({ key: button.dataset.key }) : command(button.dataset.command));
+element("line").addEventListener("click", event => {
+  if (!ready || !(player.getDuration() > 0)) return;
+  const track = element("track").getBoundingClientRect();
+  player.seekTo(player.getDuration() * Math.min(1, Math.max(0, (event.clientX - track.left) / track.width)), true);
+  command("");
+});
+element("bar").addEventListener("mousemove", wake);
 addEventListener("keydown", event => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); send({ key: event.key }); } });
 addEventListener("blur", () => setTimeout(() => {
   if (document.activeElement && document.activeElement.tagName === "IFRAME") { document.activeElement.blur(); focus(); }
