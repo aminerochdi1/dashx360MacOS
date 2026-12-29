@@ -161,7 +161,7 @@ public sealed partial class Dashboard
             ]),
             new("settings", "settings", 994, 128,
             [
-                Setting(0, "System", "system", OpenSystem),
+                Setting(0, Update is null ? "System" : "System: update", "system", OpenSystem),
                 Setting(1, "Preferences", "preferences", OpenThemes),
                 Setting(2, "Profile", "friends", OpenAccounts),
                 Setting(3, "Startup Video", "videoapps", OpenFilms),

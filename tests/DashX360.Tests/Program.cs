@@ -3,6 +3,7 @@ using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Music;
 using DashX360.Core.Storage;
+using DashX360.Core.Updates;
 using DashX360.Core.Xbox;
 using DashX360.Core.YouTube;
 
@@ -55,6 +56,19 @@ var tests = new (string Name, Func<string, Task> Run)[]
         Equal("com.test.chess", result.Items.Single(i => i.Title == "Chess").BundleId);
         Equal(2, result.Warnings.Count);
         return Task.CompletedTask;
+    }),
+    ("update: latest release, own addresses only, no release", async root =>
+    {
+        var gitHub = new FakeGitHub { Body = """{"tag_name":"v1.10.0","assets":[{"browser_download_url":"https://example.com/x.dmg"},{"browser_download_url":"https://github.com/aminerochdi1/dashx360MacOS/releases/download/v1.10.0/DashX360MacOS-1.10.0-arm64.dmg"}]}""" };
+        var updates = new UpdateChecker(new HttpClient(gitHub));
+        var latest = (await updates.FindLatestAsync())!;
+        Equal(true, latest.Version > new Version(1, 9, 0)); // as numbers, not as text
+        Equal("https://github.com/aminerochdi1/dashx360MacOS/releases/download/v1.10.0/DashX360MacOS-1.10.0-arm64.dmg", latest.Download);
+        Equal("https://github.com/aminerochdi1/dashx360MacOS/releases/tag/v1.10.0", latest.Page);
+        gitHub.Body = """{"tag_name":"v1.10.0","assets":[]}""";
+        Equal(latest.Page, (await updates.FindLatestAsync())!.Download);
+        gitHub.Body = null;
+        Equal(null, await updates.FindLatestAsync());
     }),
     ("spotify: answer, French decimals, denied, closed", async root =>
     {
@@ -313,6 +327,13 @@ sealed class FakeApi : HttpMessageHandler
     private static Task<HttpResponseMessage> Ok(string content) => Reply(HttpStatusCode.OK, $"{{\"content\":{content},\"code\":200}}");
     private static Task<HttpResponseMessage> Reply(HttpStatusCode status, string body) =>
         Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+}
+
+sealed class FakeGitHub : HttpMessageHandler
+{
+    public string? Body { get; set; }
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation) =>
+        Task.FromResult(Body is null ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) : new HttpResponseMessage { Content = new StringContent(Body) });
 }
 
 sealed class ScriptRunner : IProcessRunner

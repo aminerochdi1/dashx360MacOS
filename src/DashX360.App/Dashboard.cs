@@ -1,4 +1,5 @@
 using DashX360.Core.Library;
+using DashX360.Core.Updates;
 using DashX360.Core.Xbox;
 
 namespace DashX360.App;
@@ -45,7 +46,7 @@ public sealed partial class Dashboard
     public LibraryItem? LastPlayed => Settings.Recent.Select(FindItem).FirstOrDefault(i => i is not null);
     public bool HasTray => Blade.Key is "xbox live" or "games" or "media";
 
-    public async Task StartAsync() => await Task.WhenAll(ScanAsync(), RefreshProfileAsync());
+    public async Task StartAsync() => await Task.WhenAll(ScanAsync(), RefreshProfileAsync(), CheckForUpdateAsync(answer: false));
 
     public void Do(Command command)
     {
@@ -149,7 +150,8 @@ public sealed partial class Dashboard
             { Heading = "Startup Video", Detail = $"Choose the startup played when the dashboard opens.\n\nNow: {CurrentFilm?.Title ?? "Off"}" },
         new("Refresh Library", "refresh", () => _ = ScanAsync())
             { Heading = "Refresh Library", Detail = $"{_items.Count(i => KindOf(i) == ItemKind.Game)} games and {_items.Count(i => KindOf(i) == ItemKind.App)} apps found on this Mac." },
-        new("About", "arrivals", () => OpenExternal("https://github.com/aminerochdi1/dashx360MacOS"))
+        UpdateRow(),
+        new("About", "arrivals", () => OpenExternal(UpdateChecker.Repository))
             { Heading = "About DashX360", Detail = "Mac version by Mohammed Amine Rochdi.\n\nBased on DashX360 by ZivvoZ, inspired by Microsoft's Xbox 360 dashboards. Not affiliated with Microsoft." },
         new("Quit DashX360", "power", () => QuitRequested?.Invoke())
             { Heading = "Quit DashX360", Detail = "Go back to macOS." },

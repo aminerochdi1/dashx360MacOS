@@ -2,12 +2,13 @@ using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Music;
 using DashX360.Core.Storage;
+using DashX360.Core.Updates;
 using DashX360.Core.Xbox;
 using DashX360.Core.YouTube;
 
 namespace DashX360.App;
 
-public sealed record Services(LibraryService Library, Launcher Launcher, IProcessRunner Processes, XboxService Xbox, YouTubeService YouTube, SpotifyPlayer Spotify, SpotifyCatalog SpotifyCatalog, JsonStore Store)
+public sealed record Services(LibraryService Library, Launcher Launcher, IProcessRunner Processes, XboxService Xbox, YouTubeService YouTube, SpotifyPlayer Spotify, SpotifyCatalog SpotifyCatalog, UpdateChecker Updates, JsonStore Store)
 {
     public static Services CreateDefault()
     {
@@ -22,6 +23,7 @@ public sealed record Services(LibraryService Library, Launcher Launcher, IProces
             new YouTubeService(http, store, keychain, TimeProvider.System),
             new SpotifyPlayer(runner, SpotifyPlayer.FindApp),
             new SpotifyCatalog(http),
+            new UpdateChecker(http),
             store);
     }
 }

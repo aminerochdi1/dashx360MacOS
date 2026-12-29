@@ -8,6 +8,7 @@ using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Music;
 using DashX360.Core.Storage;
+using DashX360.Core.Updates;
 using DashX360.Core.Xbox;
 using DashX360.Core.YouTube;
 
@@ -43,7 +44,7 @@ var processes = new BlockedProcesses();
 var spotifyInstalled = false;
 var xbox = new XboxService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
 var youTube = new YouTubeService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
-var dashboard = new Dashboard(new Services(new LibraryService(new SteamScanner(steam), new MacAppScanner([apps])), new Launcher(processes), processes, xbox, youTube, new SpotifyPlayer(processes, () => spotifyInstalled ? "/Applications/Spotify.app" : null), new SpotifyCatalog(new HttpClient(new SampleApi())), store));
+var dashboard = new Dashboard(new Services(new LibraryService(new SteamScanner(steam), new MacAppScanner([apps])), new Launcher(processes), processes, xbox, youTube, new SpotifyPlayer(processes, () => spotifyInstalled ? "/Applications/Spotify.app" : null), new SpotifyCatalog(new HttpClient(new SampleApi())), new UpdateChecker(new HttpClient(new SampleApi())), store));
 var view = new DashboardView(dashboard);
 var window = new Window { Width = 1280, Height = 720, Content = view, SizeToContent = SizeToContent.Manual };
 window.Show();
@@ -259,7 +260,14 @@ dashboard.Do(Command.Back); Shoot("82-metro-music", 1);
 Music(Song("playing", "Short Song"));
 dashboard.ToggleStyle(); dashboard.MoveToBlade(3); Shoot("76-blades-now-playing", 3);
 dashboard.ActivateHomeRow(0); Assert(dashboard.Spotify is not null, "row in the Media blade"); Music(Song("playing", "Short Song")); Shoot("77-spotify-blades", 0.1);
-dashboard.Do(Command.Back); dashboard.MoveToBlade(4); Shoot("78-system", 3); dashboard.ToggleStyle();
+dashboard.Do(Command.Back); dashboard.MoveToBlade(4);
+var updateRow = dashboard.Blade.Rows.ToList().FindIndex(r => r.Title == "Software Update");
+Assert(dashboard.Update is null, "an older release is not an update");
+dashboard.ActivateHomeRow(updateRow); Wait(() => dashboard.Dialog is not null); Assert(dashboard.Dialog!.Message.Contains("is the latest version"), "up to date"); dashboard.Do(Command.Back);
+Shoot("78-system", 3);
+SampleApi.LatestVersion = "v9.0.0"; dashboard.ActivateHomeRow(updateRow); Wait(() => dashboard.Dialog is not null); Shoot("78b-update", 0.5);
+dashboard.Do(Command.Select); Assert(processes.Opened == UpdateChecker.Repository + "/releases/download/a.dmg" && dashboard.Dialog is null, "opens the download"); Shoot("78c-system-update", 0.5);
+dashboard.ToggleStyle();
 
 using (var sdl = new Sdl())
 {
@@ -333,6 +341,7 @@ sealed class MemorySecrets : ISecretStore
 
 sealed class SampleApi : HttpMessageHandler
 {
+    public static string LatestVersion { get; set; } = "v1.0.0";
     private const string Picture = "avares://DashX360/Assets/Metro/forza.jpg";
     private static string[] Ids(HttpRequestMessage request) =>
         Uri.UnescapeDataString(request.RequestUri!.Query.Split("id=")[^1]).Split(',');
@@ -340,6 +349,8 @@ sealed class SampleApi : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
         if (request.RequestUri!.Query.Contains(SpotifyCatalog.Genres[5].Id.Split(':')[2])) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout));
+        if (request.RequestUri!.Host == "api.github.com")
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"tag_name":"{{LatestVersion}}","assets":[{"browser_download_url":"{{UpdateChecker.Repository}}/releases/download/a.dmg"}]}""") });
         if (request.RequestUri!.Host == "open.spotify.com")
             return Task.FromResult(request.RequestUri.Query.Contains(SpotifyCatalog.Genres[3].Id.Split(':')[2]) ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"title":"Sample playlist","thumbnail_url":"{{Picture}}"}""") });

@@ -23,6 +23,7 @@ Microsoft's Xbox 360 dashboards. Unofficial fan project, not affiliated with Mic
 - Classic YouTube: the 2013 Xbox 360 app, with videos from that era.
 - Spotify: a full-screen player for the Spotify app on your Mac, with recent songs, your playlists and genres, and the
   current song on the dashboard.
+- Software Update: tells you when there is a newer version, under System.
 
 Not there yet: the Guide.
 
@@ -60,6 +61,12 @@ If there is a DMG on the [Releases page](https://github.com/aminerochdi1/dashx36
 This puts DashX360 in ~/Applications and opens it. To update later, from the same folder: `git pull`, then
 `./build-mac.sh` again.
 
+### Updates
+
+System, Software Update shows your version and the latest one. DashX360 asks GitHub for it when it starts and sends
+nothing about you. If there is a new version, Download opens the new disk image: quit DashX360, then drag the new app over
+the old one.
+
 ### Make a disk image
 
     ./build-mac.sh --dmg
@@ -73,8 +80,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 - To publish a release: set the version in `packaging/Info.plist` and `src/DashX360.App/DashX360.App.csproj`, commit and
   push, then push a tag with the same version. The text comes from `packaging/RELEASE_NOTES.md`:
 
-      git tag v1.1.0
-      git push origin v1.1.0
+      git tag v1.1.1
+      git push origin v1.1.1
 
 ## Controls
 

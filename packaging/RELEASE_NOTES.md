@@ -1,5 +1,9 @@
 DashX360 for Mac: the Xbox 360 dashboards as a launcher for Apple Silicon Macs.
 
+## New in 1.1.1
+
+- **Software Update**, under System: shows your version and tells you when there is a newer one. Versions before 1.1.1 do not have it, so update those by hand.
+
 ## New in 1.1.0
 
 - **Spotify page** in both dashboards: cover, title, artist, timeline, play, previous, next, shuffle, repeat and volume with the controller, keyboard or mouse. It controls the Spotify app on your Mac, without a key. macOS asks once for permission.
