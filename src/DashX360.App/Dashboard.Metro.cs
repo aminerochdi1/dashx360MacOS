@@ -19,7 +19,7 @@ public sealed partial class Dashboard
 
     public void ToggleStyle()
     {
-        if (YouTube is not null) return;
+        if (YouTube is not null || Spotify is not null) return;
         Pages.Clear();
         Save(Settings with { Style = IsMetro ? "Blades" : "Metro" });
         Sound?.Invoke("menu");
@@ -140,11 +140,14 @@ public sealed partial class Dashboard
             new("music", "music", 776, 88,
             [
                 new(236, 76, 148, 148, "Music Player", OpenApp("Music")) { Icon = "music", TextSize = 20 },
-                new(236, 226, 148, 148, "Music\nMarketplace", OpenApp("Music")) { Icon = "musicmarket", TextSize = 20 },
-                new(386, 76, 306, 298, "Overexposed", OpenApp("Music")) { Art = "overexposed", TextSize = 22 },
-                new(694, 76, 158, 148, "Recent Music", OpenApp("Music")) { Art = "evanescence", TextSize = 18 },
+                new(236, 226, 148, 148, "Genres", () => OpenMusic(2)) { Icon = "musicmarket", TextSize = 20 },
+                new(386, 76, 306, 298, Music.Track is { } song ? $"Spotify: {song.Title}" : "Spotify", OpenSpotify)
+                    { Image = Music.Track?.Artwork, Icon = "music", IconSize = 120, TextSize = 20 },
+                new(694, 76, 158, 148, "Recent Music", () => OpenMusic(0))
+                    { Art = RecentCover is null ? "evanescence" : null, Image = RecentCover, Icon = "music", TextSize = 18 },
                 new(854, 76, 188, 148, "Pictures", OpenApp("Photos")) { Icon = "preferences", TextSize = 20 },
-                new(694, 226, 348, 148, "Panchiko", OpenApp("Music")) { Art = "panchiko", TextSize = 22 },
+                new(694, 226, 348, 148, "Playlists", () => OpenMusic(1))
+                    { Art = Playlists.Count == 0 ? "panchiko" : null, Image = Playlists.FirstOrDefault()?.Artwork, Icon = "music", TextSize = 22 },
             ]),
             new("apps", "apps", 896, 68,
             [

@@ -1,6 +1,7 @@
 using System.Net;
 using DashX360.Core.Launching;
 using DashX360.Core.Library;
+using DashX360.Core.Music;
 using DashX360.Core.Storage;
 using DashX360.Core.Xbox;
 using DashX360.Core.YouTube;
@@ -54,6 +55,48 @@ var tests = new (string Name, Func<string, Task> Run)[]
         Equal("com.test.chess", result.Items.Single(i => i.Title == "Chess").BundleId);
         Equal(2, result.Warnings.Count);
         return Task.CompletedTask;
+    }),
+    ("spotify: answer, French decimals, denied, closed", async root =>
+    {
+        var runner = new ScriptRunner();
+        var spotify = new SpotifyPlayer(runner, () => "/Applications/Spotify.app");
+        runner.Answer = (0, string.Join('\u001f', "playing", "spotify:track:1", "Title - with dash", "Artist", "Album", "http://i.scdn.co/image/a", "253000", "61500", "70", "true", "false") + "\n", "");
+        var status = await spotify.ReadAsync();
+        Equal(SpotifyState.Playing, status.State);
+        Equal("Title - with dash", status.Track!.Title);
+        Equal("https://i.scdn.co/image/a", status.Track.Artwork!);
+        Equal((253.0, 61.5, 70, true, false), (status.Track.Seconds, status.Position, status.Volume, status.Shuffle, status.Repeat));
+        await spotify.SeekAsync(12.7);
+        Equal(true, runner.Last!.EndsWith("set player position to 12"));
+        await spotify.SetVolumeAsync(140);
+        Equal(true, runner.Last!.EndsWith("set sound volume to 100"));
+        runner.Answer = (0, "", "");
+        Equal(null, await spotify.PlayAsync("spotify:track:4uLU6hMCjMI75M1A2tKUQC"));
+        Equal("spotify:track:4uLU6hMCjMI75M1A2tKUQC", runner.Last!); // by Spotify's tool, not AppleScript
+        runner.Tool = (1, "", "Spotify is not running");
+        Equal((false, false), (SpotifyPlayer.IsSong("spotify:ad:1"), SpotifyPlayer.IsSong("spotify:track:1\" & quit")));
+        Equal("Spotify is not running", await spotify.PlayAsync("spotify:playlist:6gS3HhOiI17QNojjPuPzqc"));
+        Equal(true, runner.Last!.EndsWith("play track \"spotify:playlist:6gS3HhOiI17QNojjPuPzqc\""));
+        runner.Tool = (0, """{"items":[{"uri":"spotify:playlist:1a","name":"Road trip","type":"playlist"},{"uri":"spotify:folder:2","name":"Folder","type":"folder"}],"has_more":false}""", "");
+        Equal("spotify:playlist:1a Road trip", string.Join(',', (await spotify.ReadPlaylistsAsync()).Playlists!.Select(p => $"{p.Id} {p.Title}")));
+        runner.Page = offset => offset == 0 ? string.Join(',', Enumerable.Range(0, 50).Select(i => $$"""{"uri":"spotify:playlist:a{{i}}","name":"P"}""")) : """{"uri":"spotify:playlist:last","name":"P"}""";
+        Equal(51, (await spotify.ReadPlaylistsAsync()).Playlists!.Count);
+        runner.Page = null;
+        runner.Tool = (0, "changed", "");
+        Equal(true, (await spotify.ReadPlaylistsAsync()).Playlists is null);
+        runner.Answer = (0, "true\n", "");
+        await spotify.StartAsync();
+        Equal(true, runner.Last!.EndsWith("is running")); // no "open", which would show the window
+        Equal("spotify:playlist:6gS3HhOiI17QNojjPuPzqc", SpotifyCatalog.ParseLink(" https://open.spotify.com/intl-fr/playlist/6gS3HhOiI17QNojjPuPzqc?si=abc ")!);
+        Equal("spotify:album:1a", SpotifyCatalog.ParseLink("spotify:album:1a")!);
+        Equal(null, SpotifyCatalog.ParseLink("https://example.com/playlist/1a"));
+        Equal(SpotifyCatalog.Genres.Count, SpotifyCatalog.Genres.Select(g => g.Id).Distinct().Count());
+        runner.Answer = (1, "", "execution error: Not authorized to send Apple events to Spotify. (-1743)");
+        Equal(SpotifyState.Denied, (await spotify.ReadAsync()).State);
+        runner.Answer = (1, "", "execution error: Spotify got an error: Can't get current track. (-1728)");
+        Equal(SpotifyState.Stopped, (await spotify.ReadAsync()).State);
+        runner.Answer = (0, "closed\n", "");
+        Equal(SpotifyState.Closed, (await spotify.ReadAsync()).State);
     }),
     ("youtube: key, era, order, cache, errors", async root =>
     {
@@ -270,6 +313,20 @@ sealed class FakeApi : HttpMessageHandler
     private static Task<HttpResponseMessage> Ok(string content) => Reply(HttpStatusCode.OK, $"{{\"content\":{content},\"code\":200}}");
     private static Task<HttpResponseMessage> Reply(HttpStatusCode status, string body) =>
         Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+}
+
+sealed class ScriptRunner : IProcessRunner
+{
+    public (int, string, string) Answer { get; set; }
+    public (int, string, string)? Tool { get; set; }
+    public Func<int, string>? Page { get; set; }
+    public string? Last { get; private set; }
+    public Task<(int, string, string)> RunAsync(string file, IReadOnlyList<string> arguments, CancellationToken cancellation)
+    {
+        Last = arguments[^1];
+        if (Page is not null) return Task.FromResult((0, $"{{\"items\":[{Page(int.Parse(arguments[arguments.ToList().IndexOf("--offset") + 1]))}]}}", ""));
+        return Task.FromResult(file.EndsWith("spotify_cli") ? Tool ?? Answer : Answer);
+    }
 }
 
 sealed class FakeYouTube : HttpMessageHandler

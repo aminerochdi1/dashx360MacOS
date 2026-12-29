@@ -8,7 +8,9 @@
   sounds come from that project.
 - Classic YouTube: after [Yomorei's version](https://github.com/ZivvoZ/dashx360/pull/123) for DashX360 on Windows. The
   layout, artwork and choice of videos and channels come from there.
-- Xbox 360 dashboards: Microsoft. YouTube: Google.
+- Xbox 360 dashboards: Microsoft. YouTube: Google. Spotify: Spotify AB. The Spotify page is a new design, and song titles and
+  covers come from the Spotify app. How to play without showing Spotify's window was learned from
+  [Free Roam](https://github.com/HAPPYS1NGH/free-roam) (MIT).
 
 ## What the MIT license covers
 
@@ -39,5 +41,5 @@ It does not cover:
 
 ## Not an official product
 
-An unofficial, non-commercial fan project. Not affiliated with, authorized or endorsed by Microsoft, Xbox, Google or YouTube. Xbox data
+An unofficial, non-commercial fan project. Not affiliated with, authorized or endorsed by Microsoft, Xbox, Google, YouTube or Spotify. Xbox data
 comes from OpenXBL, an unofficial service.

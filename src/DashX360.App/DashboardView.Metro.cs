@@ -62,6 +62,7 @@ public sealed partial class DashboardView
 
         Hint('A', 0xFF6CB344, "Select", 121, Command.Select);
         Hint('X', 0xFF3F7FC4, "Xbox Accounts", 206, Command.X);
+        DrawNowPlaying(context, 740, 1184, 681.5, 15);
         _local = Matrix.Identity;
 
         void Hint(char letter, uint color, string label, double x, Command command)

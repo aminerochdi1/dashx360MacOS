@@ -221,6 +221,12 @@ public sealed partial class DashboardView : Control
             if (_dashboard.Dialog is { } message) DrawDialog(context, message);
             return;
         }
+        if (_dashboard.Spotify is { } spotify)
+        {
+            DrawSpotify(context, spotify);
+            if (_dashboard.Dialog is { } message) DrawDialog(context, message);
+            return;
+        }
         var progress = Math.Clamp((_now - _pageStart) / PageSeconds, 0, 1);
         var expansion = _pageOpen ? Ease(progress) : 1 - Ease(progress);
         if (expansion < 1 && _dashboard.IsMetro) DrawMetro(context);
@@ -459,6 +465,7 @@ public sealed partial class DashboardView : Control
         Write(context, "Xbox Accounts", 256, 637, 20, White, shadow: true);
         Glyph(context, 'A', right - 14, 652);
         Write(context, "Select", right - 38, 637, 20, White, align: Align.Right, shadow: true);
+        DrawNowPlaying(context, 440, right - 130, 638, 19);
     }
 
     private void Glyph(DrawingContext context, char letter, double x, double y)
@@ -495,16 +502,14 @@ public sealed partial class DashboardView : Control
 
     // Lists
 
-    private void DrawPage(DrawingContext context, ListPage page, double opacity)
+    /// <summary>What is behind every full-screen page: the theme in Metro, the blade's moving light in Blades, and two dark bands.</summary>
+    private void DrawBackdrop(DrawingContext context, string section)
     {
-        _local = Matrix.CreateScale(1.5, 1.5);
-        using var transform = context.PushTransform(_local);
-        using var fade = context.PushOpacity(Math.Max(0, 1.5 * opacity - 0.5));
         var full = new Rect(0, 0, 1280, 720);
         var dark = Fill(0x60000000);
         if (_dashboard.IsMetro)
         {
-            DrawBackground(context, page is { Section: "games", Tab: 2 } ? "apps" : page.Section);
+            DrawBackground(context, section);
             context.FillRectangle(Fill(0xA0101312), full);
         }
         else
@@ -516,6 +521,14 @@ public sealed partial class DashboardView : Control
         }
         context.FillRectangle(dark, new Rect(0, 0, 1280, 90));
         context.FillRectangle(dark, new Rect(0, 604, 1280, 116));
+    }
+
+    private void DrawPage(DrawingContext context, ListPage page, double opacity)
+    {
+        _local = Matrix.CreateScale(1.5, 1.5);
+        using var transform = context.PushTransform(_local);
+        using var fade = context.PushOpacity(Math.Max(0, 1.5 * opacity - 0.5));
+        DrawBackdrop(context, page is { Section: "games", Tab: 2 } ? "apps" : page.Section);
         Write(context, page.Title, 176, 44, 30, 0xF4FFFFFF, 900, shadow: true);
 
         var x = 176.0;
@@ -551,6 +564,7 @@ public sealed partial class DashboardView : Control
             if (label is null || page.Rows.Count == 0) continue;
             hint = Hint(letter, label, hint, command) + 40;
         }
+        if (page.Title == Dashboard.MusicPage) DrawNowPlaying(context, 520, 940, 643, 19);
         HintRight('B', "Back", 640, Command.Back);
         if (page.SelectLabel.Length > 0 && page.Rows.Count > 0) HintRight('A', page.SelectLabel, 674, Command.Select);
         _local = Matrix.Identity;

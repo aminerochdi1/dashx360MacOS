@@ -20,10 +20,11 @@ Microsoft's Xbox 360 dashboards. Unofficial fan project, not affiliated with Mic
 - Real gamertag, picture and Gamerscore, Xbox 360 and Xbox One achievements, friends and who is online. Several users.
 - Four startup videos to choose from, original sounds, themes, pins, search.
 - Controller, keyboard and mouse.
-
 - Classic YouTube: the 2013 Xbox 360 app, with videos from that era.
+- Spotify: a full-screen player for the Spotify app on your Mac, with recent songs, your playlists and genres, and the
+  current song on the dashboard.
 
-Not there yet: the Guide, Now Playing.
+Not there yet: the Guide.
 
 ## Install
 
@@ -72,8 +73,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 - To publish a release: set the version in `packaging/Info.plist` and `src/DashX360.App/DashX360.App.csproj`, commit and
   push, then push a tag with the same version. The text comes from `packaging/RELEASE_NOTES.md`:
 
-      git tag v1.0.0
-      git push origin v1.0.0
+      git tag v1.1.0
+      git push origin v1.1.0
 
 ## Controls
 
@@ -91,6 +92,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 | Full screen | | Command F |
 | YouTube player: back, menu, play or pause | B, A, X | Esc, Return, X, or the buttons under the video |
 | YouTube player: 10 seconds, volume | Left and right, up and down | Arrows |
+| Spotify: play or pause, previous, next | X, LB, RB | X, Page Up, Page Down |
+| Spotify: buttons, volume, open the app | Left and right, up and down, Y | Arrows, Y |
 
 ## Xbox data
 
@@ -114,6 +117,31 @@ your own free key:
 
 Google allows 100 searches a day for a key, so answers are kept for a day. Videos play in YouTube's own player, with its
 ads. Subscriptions and uploads need a Google sign-in, which the app does not have. Watch Later is saved on your Mac only.
+
+## Spotify
+
+| Player | Recent songs |
+|---|---|
+| ![Spotify player](docs/spotify-player.jpg) | ![Recent Spotify songs](docs/spotify-recent.jpg) |
+
+Open it with the Spotify tile under music in Metro, or in the Media blade. The [Spotify app](https://www.spotify.com/download/mac/)
+plays the music and DashX360 controls it, so no key and no change to Spotify is needed. The first time, macOS asks
+whether DashX360 may control Spotify: press Allow. If you refused, turn it on in System Settings, Privacy & Security,
+Automation. macOS may ask again after an update.
+
+Under music in Metro, or with the clock button on the Spotify page, choose what to play without leaving the dashboard:
+
+- **Recent**: the last 50 songs DashX360 saw playing. Spotify does not share its own history with other apps, so songs
+  played while DashX360 was closed are missing.
+- **Playlists**: those in your Spotify library, with Spotify 1.3 or later. You can also add any playlist or album with its link
+  (in Spotify: Share, Copy link).
+- **Genres**: 27 genres, from Spotify's "The Sound of" playlists.
+
+The lists stay on your Mac. X removes a recent song or a playlist you added.
+
+To search, use Spotify itself (Y on the Spotify page opens it). The song at the bottom of the dashboard can be turned off
+under System, Now Playing. To give the Spotify app itself an Xbox look, there is the separate project
+[XboxBlades](https://github.com/amauryca/Spotify-Xbox-Theme) by amauryca. DashX360 does not need or include it.
 
 ## Logs
 

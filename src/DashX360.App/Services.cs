@@ -1,12 +1,13 @@
 using DashX360.Core.Launching;
 using DashX360.Core.Library;
+using DashX360.Core.Music;
 using DashX360.Core.Storage;
 using DashX360.Core.Xbox;
 using DashX360.Core.YouTube;
 
 namespace DashX360.App;
 
-public sealed record Services(LibraryService Library, Launcher Launcher, IProcessRunner Processes, XboxService Xbox, YouTubeService YouTube, JsonStore Store)
+public sealed record Services(LibraryService Library, Launcher Launcher, IProcessRunner Processes, XboxService Xbox, YouTubeService YouTube, SpotifyPlayer Spotify, SpotifyCatalog SpotifyCatalog, JsonStore Store)
 {
     public static Services CreateDefault()
     {
@@ -19,6 +20,8 @@ public sealed record Services(LibraryService Library, Launcher Launcher, IProces
             new Launcher(runner), runner,
             new XboxService(http, store, keychain, TimeProvider.System),
             new YouTubeService(http, store, keychain, TimeProvider.System),
+            new SpotifyPlayer(runner, SpotifyPlayer.FindApp),
+            new SpotifyCatalog(http),
             store);
     }
 }
@@ -41,6 +44,10 @@ public sealed record Settings
     public string Theme { get; init; } = "";
     /// <summary>Ids of pinned items, in the order they were pinned.</summary>
     public List<string> Pins { get; init; } = [];
+    /// <summary>Shows the current Spotify song on the dashboard.</summary>
+    public bool NowPlaying { get; init; } = true;
+    /// <summary>The user has opened Spotify here and macOS allowed it.</summary>
+    public bool SpotifyAllowed { get; init; }
     /// <summary>YouTube video ids, last saved first.</summary>
     public List<string> WatchLater { get; init; } = [];
     /// <summary>Item ids, most recent first.</summary>

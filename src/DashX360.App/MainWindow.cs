@@ -40,6 +40,7 @@ public sealed class MainWindow : Window
         _dashboard.QuitRequested += Close;
         _dashboard.PasteRequested += () => _ = PasteAsync();
         _dashboard.Returned += Activate;
+        _dashboard.KeepSpotifyHidden += KeepSpotifyHidden;
 
         // 60 frames a second while in front; when a game is in front the dashboard only watches for its own activation.
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(1000.0 / 60), DispatcherPriority.Render, (_, _) => Tick());
@@ -68,6 +69,22 @@ public sealed class MainWindow : Window
         };
     }
 
+    private DispatcherTimer? _spotifyWatch;
+
+    private void KeepSpotifyHidden(double seconds, bool starting)
+    {
+        _spotifyWatch?.Stop();
+        if (seconds <= 0) return;
+        var end = _clock.Elapsed.TotalSeconds + seconds;
+        var watch = _spotifyWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(25) };
+        watch.Tick += (_, _) =>
+        {
+            if (SpotifyWindow.Hide(starting)) Activate();
+            if (_clock.Elapsed.TotalSeconds > end) watch.Stop();
+        };
+        watch.Start();
+    }
+
     private int _frames;
     private double _countedFrom;
 
@@ -86,8 +103,9 @@ public sealed class MainWindow : Window
         {
             if (!_view.IsFilmPlaying) _dashboard.Do(command);
         }
-        if (!IsActive) return;
         var now = _clock.Elapsed.TotalSeconds;
+        _dashboard.UpdateMusic(now, IsActive);
+        if (!IsActive) return;
         _view.Advance(now);
         CountFrame(now);
         if (_player is null) return;

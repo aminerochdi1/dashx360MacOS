@@ -1,4 +1,11 @@
-First release of DashX360 for Mac: the Xbox 360 dashboards as a launcher for Apple Silicon Macs.
+DashX360 for Mac: the Xbox 360 dashboards as a launcher for Apple Silicon Macs.
+
+## New in 1.1.0
+
+- **Spotify page** in both dashboards: cover, title, artist, timeline, play, previous, next, shuffle, repeat and volume with the controller, keyboard or mouse. It controls the Spotify app on your Mac, without a key. macOS asks once for permission.
+- **Now Playing**: the current song at the bottom of the dashboard. Turn it off under System, Now Playing.
+- **Recent, Playlists and Genres**: play recent songs, your Spotify playlists and 27 genres without leaving the dashboard.
+- In Metro, the tiles under music now open Spotify and these lists. Music Player still opens the Music app.
 
 ## What is in it
 
@@ -21,4 +28,4 @@ You need an Apple Silicon Mac with macOS 14 or later.
 
 ## Credits
 
-Mac version by Mohammed Amine Rochdi, based on [DashX360](https://github.com/ZivvoZ/dashx360) by ZivvoZ. Classic YouTube after [Yomorei's version](https://github.com/ZivvoZ/dashx360/pull/123). Unofficial fan project, not affiliated with Microsoft, Xbox, Google or YouTube.
+Mac version by Mohammed Amine Rochdi, based on [DashX360](https://github.com/ZivvoZ/dashx360) by ZivvoZ. Classic YouTube after [Yomorei's version](https://github.com/ZivvoZ/dashx360/pull/123). Unofficial fan project, not affiliated with Microsoft, Xbox, Google, YouTube or Spotify.

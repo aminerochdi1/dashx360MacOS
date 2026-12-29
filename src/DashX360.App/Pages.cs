@@ -52,7 +52,7 @@ public sealed class ListPage(string title)
     /// <summary>Which picture of a Metro theme is behind the list.</summary>
     public string Section { get; init; } = "settings";
     public string SelectLabel { get; init; } = "Select";
-    public string? XLabel { get; init; }
+    public string? XLabel { get; set; }
     public string? YLabel { get; init; }
     public Action<Row>? OnX { get; init; }
     public Action<Row>? OnY { get; init; }

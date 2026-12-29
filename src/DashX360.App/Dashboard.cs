@@ -51,6 +51,7 @@ public sealed partial class Dashboard
     {
         if (Dialog is not null) DoDialog(Dialog, command);
         else if (YouTube is { } youTube) DoYouTube(youTube, command);
+        else if (Spotify is { } spotify) DoSpotify(spotify, command);
         else if (Page is not null) DoPage(Page, command);
         else if (IsMetro) DoMetro(command);
         else DoHome(command);
@@ -122,6 +123,7 @@ public sealed partial class Dashboard
         ]) { Index = 0 },
         new("media", "Media", 0x2294DE, 0x2596DC,
         [
+            new("Spotify", "music", OpenSpotify),
             new("Music", "music", () => OpenExternal("-a", "Music")),
             new("Pictures", "pictures", () => OpenExternal("-a", "Photos")),
             new("Videos", "videos", () => OpenExternal("-a", "TV")),
@@ -141,6 +143,8 @@ public sealed partial class Dashboard
             { Right = Settings.Style, Heading = "Dashboard Style", Detail = "Blades (2005) or Metro (2011). You can also press Command D." },
         new("Volume", "sound", ChangeVolume)
             { Right = Settings.VolumeName, Heading = "Volume", Detail = "Dashboard sounds and startup videos: Off, Low, Medium or High. Games and apps are not affected." },
+        new("Now Playing", "music", ToggleNowPlaying)
+            { Right = Settings.NowPlaying ? "On" : "Off", Heading = "Now Playing", Detail = "Show the song Spotify is playing at the bottom of the dashboard. Open Spotify once from Media or music first." },
         new("Startup Video", "videos", OpenFilms)
             { Heading = "Startup Video", Detail = $"Choose the startup played when the dashboard opens.\n\nNow: {CurrentFilm?.Title ?? "Off"}" },
         new("Refresh Library", "refresh", () => _ = ScanAsync())

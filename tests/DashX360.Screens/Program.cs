@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using DashX360.App;
 using DashX360.Core.Launching;
 using DashX360.Core.Library;
+using DashX360.Core.Music;
 using DashX360.Core.Storage;
 using DashX360.Core.Xbox;
 using DashX360.Core.YouTube;
@@ -39,9 +40,10 @@ foreach (var name in new[] { "Safari", "Blender", "Visual Studio Code" })
 
 var store = new JsonStore(Path.Combine(root, "data"));
 var processes = new BlockedProcesses();
+var spotifyInstalled = false;
 var xbox = new XboxService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
 var youTube = new YouTubeService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
-var dashboard = new Dashboard(new Services(new LibraryService(new SteamScanner(steam), new MacAppScanner([apps])), new Launcher(processes), processes, xbox, youTube, store));
+var dashboard = new Dashboard(new Services(new LibraryService(new SteamScanner(steam), new MacAppScanner([apps])), new Launcher(processes), processes, xbox, youTube, new SpotifyPlayer(processes, () => spotifyInstalled ? "/Applications/Spotify.app" : null), new SpotifyCatalog(new HttpClient(new SampleApi())), store));
 var view = new DashboardView(dashboard);
 var window = new Window { Width = 1280, Height = 720, Content = view, SizeToContent = SizeToContent.Manual };
 window.Show();
@@ -88,11 +90,11 @@ Shoot("10-live", 1);
 dashboard.Do(Command.Left); Shoot("11-marketplace", 1);
 dashboard.MoveToBlade(3); Shoot("12-media", 2);
 dashboard.Do(Command.Right); Shoot("13-system", 1);
-for (var i = 0; i < 4; i++) dashboard.Do(Command.Down);
+for (var i = 0; i < 5; i++) dashboard.Do(Command.Down);
 dashboard.Do(Command.Select); Shoot("13b-films", 1);
 dashboard.Do(Command.Down); dashboard.Do(Command.Select);
 Assert(dashboard.Settings.StartupFilm == Film.All[2].Id, "choose a film");
-dashboard.Do(Command.Back); Shoot("13c-system", 1); for (var i = 0; i < 4; i++) dashboard.Do(Command.Up);
+dashboard.Do(Command.Back); Shoot("13c-system", 1); for (var i = 0; i < 5; i++) dashboard.Do(Command.Up);
 dashboard.MoveToBlade(2); Shoot("14-games", 2);
 dashboard.Do(Command.Select); Shoot("15-page-opening", 0.05); Shoot("16-library", 1);
 for (var i = 0; i < 5; i++) dashboard.Do(Command.Down);
@@ -207,6 +209,58 @@ dashboard.Do(Command.NextTab); Shoot("62-youtube-uploads", 1);
 dashboard.Do(Command.NextTab); Shoot("63-youtube-settings", 1);
 dashboard.Do(Command.Back); Assert(dashboard.YouTube is null, "exit");
 
+// Spotify
+void Music(string answer)
+{
+    processes.Spotify = answer;
+    var read = processes.Scripts.Count(s => s.Contains("character id 31"));
+    Wait(() => { dashboard.UpdateMusic(time += 0.5); return processes.Scripts.Count(s => s.Contains("character id 31")) > read + 1; });
+    Thread.Sleep(30); Dispatcher.UIThread.RunJobs();
+}
+string Song(string state, string title) => string.Join('\u001f', state, "spotify:track:" + title.Replace(" ", ""), title, "Sample Artist", "Sample Album", "", "253000", "61000", "70", "true", "false");
+dashboard.UpdateMusic(time += 10); Dispatcher.UIThread.RunJobs();
+Assert(processes.Scripts.Count == 0, "Spotify is not asked before the user opens it");
+dashboard.MoveToTab(5); dashboard.ActivateTile(2);
+Assert(dashboard.Spotify is null && dashboard.Dialog is not null, "says when Spotify is missing"); dashboard.Do(Command.Back);
+spotifyInstalled = true;
+dashboard.ActivateTile(2); Assert(dashboard.Spotify is not null, "opens the Spotify page"); Shoot("70-spotify-connecting", 0.5);
+Music("closed"); Shoot("71-spotify-starting", 0.1);
+Music(Song("playing", "A Sample Song With a Title That Is Long Enough for Two Lines")); Shoot("72-spotify-metro", 0.1);
+Assert(dashboard.Settings.SpotifyAllowed && dashboard.Music.State == SpotifyState.Playing, "connected");
+dashboard.Do(Command.X); Assert(dashboard.Music.State == SpotifyState.Paused, "pause shows at once");
+Wait(() => processes.Scripts[^1].EndsWith("to playpause"));
+dashboard.Do(Command.NextTab); Wait(() => processes.Scripts[^1].EndsWith("to next track"));
+dashboard.Do(Command.Up); Wait(() => processes.Scripts[^1].EndsWith("sound volume to 80"));
+dashboard.Do(Command.Right); dashboard.Do(Command.Right); dashboard.Do(Command.Select); Wait(() => processes.Scripts[^1].EndsWith("repeating to true"));
+Shoot("73-spotify-paused", 0.1);
+window.MouseDown(new Point(586 + 292, 399), Avalonia.Input.MouseButton.Left); Wait(() => processes.Scripts[^1].EndsWith("player position to 127") || processes.Scripts[^1].EndsWith("player position to 125"));
+Music("stopped"); Shoot("74-spotify-stopped", 0.1);
+Music(Song("playing", "Short Song")); dashboard.Do(Command.Back); Assert(dashboard.Spotify is null, "back"); Shoot("75-metro-now-playing", 1.5);
+Assert(dashboard.NowPlaying is not null && dashboard.Tabs[5].Tiles[2].Label.Contains("Short Song"), "song on the dashboard");
+Music(Song("playing", "Another Song")); Music(Song("playing", "Short Song"));
+dashboard.ActivateTile(3); Assert(dashboard.Page!.Rows.Select(r => r.Title).SequenceEqual(["Short Song", "Another Song", "A Sample Song With a Title That Is Long Enough for Two Lines"]), "recent songs, newest first, once each");
+dashboard.Do(Command.Down); dashboard.Do(Command.Select); Assert(dashboard.Spotify is null && dashboard.Page!.Rows[1].Right == "Starting...", "a song starts without leaving the list");
+dashboard.UpdateMusic(time += 1); Wait(() => processes.Scripts.Any(s => s.EndsWith("play spotify:track:AnotherSong")));
+Music(Song("playing", "Another Song"));
+Assert(processes.Scripts.Count(s => s.StartsWith("play spotify")) == 1, "the song is started once");
+Assert(dashboard.Page!.Rows[1] is { Title: "Another Song", Right: "Playing" }, "the playing song is marked"); Shoot("79-music-recent", 1);
+dashboard.Do(Command.X); Dispatcher.UIThread.RunJobs(); Assert(dashboard.Page!.Rows.Count == 2, "remove");
+dashboard.Do(Command.NextTab); Wait(() => dashboard.Page!.Rows.Count == 2 && dashboard.Page.Rows[0].Image is not null); Assert(dashboard.Page!.Rows[0].Title == "My road trip", "own playlists");
+dashboard.Do(Command.X); Assert(dashboard.Page!.Rows.Count == 2, "library playlists stay");
+dashboard.Do(Command.Down); dashboard.Do(Command.Select); Assert(dashboard.Dialog is not null, "add a playlist");
+dashboard.TypeText("nonsense"); dashboard.Do(Command.Select); Assert(dashboard.Dialog!.Message.StartsWith("That is not"), "wrong link"); dashboard.Do(Command.Back);
+dashboard.Do(Command.Select); dashboard.TypeText("https://open.spotify.com/playlist/1abc?si=x"); Shoot("79b-add-playlist", 0.1);
+dashboard.Do(Command.Select); Wait(() => dashboard.Page!.Rows.Count == 3); Assert(dashboard.Page!.Rows[0].Title == "Sample playlist", "playlist name");
+dashboard.Do(Command.Select); dashboard.UpdateMusic(time += 1); Wait(() => processes.Scripts.Any(s => s.EndsWith("play spotify:playlist:1abc")));
+Music(Song("playing", "Short Song")); Assert(dashboard.Page!.Rows[0].Right == "Playing", "playlist is marked"); Shoot("80-music-playlists", 0.1);
+dashboard.Do(Command.NextTab); Wait(() => dashboard.Page!.Rows.Count == SpotifyCatalog.Genres.Count - 1, 5000); Assert(dashboard.Page!.Rows.Count(r => r.Image is null) == 1, "one failed answer costs one picture"); Shoot("81-music-genres", 0.5);
+dashboard.Do(Command.Y); Assert(dashboard.Spotify is not null, "player"); dashboard.Do(Command.Back); Assert(dashboard.Page is not null, "back to the list");
+dashboard.Do(Command.Back); Shoot("82-metro-music", 1);
+Music(Song("playing", "Short Song"));
+dashboard.ToggleStyle(); dashboard.MoveToBlade(3); Shoot("76-blades-now-playing", 3);
+dashboard.ActivateHomeRow(0); Assert(dashboard.Spotify is not null, "row in the Media blade"); Music(Song("playing", "Short Song")); Shoot("77-spotify-blades", 0.1);
+dashboard.Do(Command.Back); dashboard.MoveToBlade(4); Shoot("78-system", 3); dashboard.ToggleStyle();
+
 using (var sdl = new Sdl())
 {
     foreach (var sound in new[] { "open", "blade0", "select", "metro-tab" }) sdl.Play(sound, 0.7f);
@@ -250,9 +304,21 @@ void Assert(bool condition, string what) { if (!condition) throw new Exception("
 sealed class BlockedProcesses : IProcessRunner
 {
     public string? Opened { get; private set; }
+    public string Spotify { get; set; } = "closed";
+    public List<string> Scripts { get; } = [];
     public Task<(int, string, string)> RunAsync(string file, IReadOnlyList<string> arguments, CancellationToken cancellation)
     {
         if (file.EndsWith("open")) Opened = arguments[^1];
+        if (file.EndsWith("spotify_cli"))
+        {
+            Scripts.Add(string.Join(' ', arguments));
+            return Task.FromResult((0, """{"items":[{"uri":"spotify:playlist:9z","name":"My road trip","type":"playlist"}],"has_more":false}""", ""));
+        }
+        if (file.EndsWith("osascript"))
+        {
+            Scripts.Add(arguments[^1]);
+            return Task.FromResult((0, arguments[^1].Contains("character id 31") ? Spotify + "\n" : "", ""));
+        }
         return Task.FromResult((0, "", ""));
     }
 }
@@ -273,6 +339,10 @@ sealed class SampleApi : HttpMessageHandler
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
+        if (request.RequestUri!.Query.Contains(SpotifyCatalog.Genres[5].Id.Split(':')[2])) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout));
+        if (request.RequestUri!.Host == "open.spotify.com")
+            return Task.FromResult(request.RequestUri.Query.Contains(SpotifyCatalog.Genres[3].Id.Split(':')[2]) ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"title":"Sample playlist","thumbnail_url":"{{Picture}}"}""") });
         var body = request.RequestUri!.AbsolutePath.Replace("/api/v2", "").Replace("/v2", "") switch
         {
             "/account" => """{"profileUsers":[{"id":"1","settings":[{"id":"Gamertag","value":"SamplePlayer"},{"id":"Gamerscore","value":"32241"}]}]}""",
