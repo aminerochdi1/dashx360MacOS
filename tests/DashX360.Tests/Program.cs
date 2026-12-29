@@ -2,6 +2,7 @@ using System.Net;
 using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Music;
+using DashX360.Core.Radio;
 using DashX360.Core.Storage;
 using DashX360.Core.Updates;
 using DashX360.Core.Xbox;
@@ -55,6 +56,23 @@ var tests = new (string Name, Func<string, Task> Run)[]
         Equal(true, result.Items.Single(i => i.Title == "Chess").IconPath is not null);
         Equal("com.test.chess", result.Items.Single(i => i.Title == "Chess").BundleId);
         Equal(2, result.Warnings.Count);
+        return Task.CompletedTask;
+    }),
+    ("radio: song at a time, DJ without repeats, going back", root =>
+    {
+        RadioStation Station(string id, int songs, string genre = "Rock") =>
+            new(id, id, id, genre, "", "video", songs * 100 + 50, [.. Enumerable.Range(0, songs).Select(i => new RadioSong(50 + i * 100, "Artist", $"{i}"))]);
+        var station = Station("a", 3);
+        Equal((-1, 0, 0, 1, 2), (station.SongAt(10), station.SongAt(50), station.SongAt(149.9), station.SongAt(150), station.SongAt(9999)));
+        Equal((150.0, 350.0), (station.EndOf(0), station.EndOf(2)));
+        var dj = new AutoDj(new Random(1));
+        RadioStation[] both = [station, Station("b", 2)];
+        (string, int)? now = ("a", 0);
+        var heard = new List<(string, int)> { ("a", 0) };
+        for (var i = 0; i < 4; i++) heard.Add((now = dj.Next(both, now))!.Value);
+        Equal(5, heard.Distinct().Count());
+        Equal(heard[3], dj.Previous()!.Value);
+        Equal("b", dj.Next([both[1]], null)!.Value.Station); // another choice of stations starts over
         return Task.CompletedTask;
     }),
     ("update: latest release, own addresses only, no release", async root =>

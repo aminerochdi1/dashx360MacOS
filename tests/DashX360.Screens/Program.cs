@@ -7,6 +7,7 @@ using DashX360.App;
 using DashX360.Core.Launching;
 using DashX360.Core.Library;
 using DashX360.Core.Music;
+using DashX360.Core.Radio;
 using DashX360.Core.Storage;
 using DashX360.Core.Updates;
 using DashX360.Core.Xbox;
@@ -41,6 +42,7 @@ foreach (var name in new[] { "Safari", "Blender", "Visual Studio Code" })
 
 var store = new JsonStore(Path.Combine(root, "data"));
 var processes = new BlockedProcesses();
+RadioFiles.Folder = args.Length > 1 ? args[1] : Path.Combine(root, "none"); // pictures made by tools/prepare_radio_files.py
 var spotifyInstalled = false;
 var xbox = new XboxService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
 var youTube = new YouTubeService(new HttpClient(new SampleApi()), store, new MemorySecrets(), TimeProvider.System);
@@ -209,6 +211,59 @@ dashboard.Do(Command.NextTab); Wait(() => dashboard.YouTube!.Grid[0].Thumbnail i
 dashboard.Do(Command.NextTab); Shoot("62-youtube-uploads", 1);
 dashboard.Do(Command.NextTab); Shoot("63-youtube-settings", 1);
 dashboard.Do(Command.Back); Assert(dashboard.YouTube is null, "exit");
+
+// GTA V Radio
+foreach (var station in Dashboard.Stations)
+{
+    Assert(station.Video.Length == 11 && station.Songs.Count > 0 && station.Host.Length > 0 && station.Badge.Length is > 0 and < 7, station.Name);
+    Assert(station.Songs.Zip(station.Songs.Skip(1)).All(p => p.First.Start < p.Second.Start) && station.Songs[^1].Start < station.Length, station.Name + ": song times");
+}
+Assert(Dashboard.Stations.Count == 25 && Dashboard.Stations.Select(s => s.Id).Distinct().Count() == 25, "25 stations");
+var radioTime = 1000.0;
+var told = new List<string>();
+dashboard.RadioClock = () => radioTime;
+dashboard.BrokenPause = TimeSpan.FromMilliseconds(400);
+dashboard.PlayerCommand += told.Add;
+void Report(double current, string status = "", bool playing = true, string? video = null) =>
+    dashboard.OnRadioReport(new PlayerReport(current, 0, playing, status, null, video ?? dashboard.Radio!.Station!.Video));
+void Listen(double from) { Report(from); radioTime += 0.25; Report(from + 0.25); }
+dashboard.MoveToTab(6); var radioTile = dashboard.Tabs[6].Tiles.ToList().FindIndex(t => t.Label == "GTA V Radio"); Shoot("90-metro-radio-tile", 1.5);
+dashboard.ActivateTile(radioTile); Assert(dashboard.Radio is { WheelOpen: true, Station: null }, "opens with the wheel"); Shoot("91-radio-wheel", 0.6);
+dashboard.SteerRadio(1, 0, false); Assert(dashboard.Radio!.Choice is 6 or 7, "the stick points to the right"); dashboard.SteerRadio(0, -1, false); Assert(dashboard.Radio.Choice == 0, "up is off");
+dashboard.SteerRadio(0, 0, false);
+var rock = Dashboard.Stations[0];
+dashboard.ActivateStation(1); Assert(dashboard.Radio is { WheelOpen: false } && dashboard.Radio.Station == rock && told[^1].StartsWith("tune:" + rock.Video), "tunes");
+Assert(dashboard.RadioStatus.StartsWith("Tuning in to"), "says that it loads"); Shoot("92-radio-tuning", 0.5);
+radioTime += 7; Report(0); Assert(dashboard.RadioStatus.Contains("showing an ad"), "says that there may be an ad"); Shoot("93-radio-ad", 0.1);
+radioTime += 10; Report(0); Assert(dashboard.RadioStatus.Contains("showing an ad") && dashboard.Radio.Target is not null, "waits for the ad");
+Listen(dashboard.Radio.Target!.Value); Assert(dashboard.RadioStatus == "" && dashboard.Radio.Song == rock.SongAt(dashboard.Radio.Position), "plays");
+dashboard.ActivateRadioButton(4); dashboard.Radio.SongIndex = 1; Shoot("94-radio-songs", 0.4); dashboard.Do(Command.Select);
+Assert(told[^1] == $"jump:{rock.Songs[1].Start}.0", "plays a chosen song"); Report(rock.Songs[4].Start); Assert(dashboard.Radio.Song == 1, "the old time does not count while it jumps");
+Listen(rock.Songs[1].Start); dashboard.Do(Command.Back); Listen(rock.Songs[1].Start + 60); Shoot("95-radio-player", 0.4);
+dashboard.Do(Command.NextTab); Assert(told[^1] == $"jump:{rock.Songs[2].Start}.0", "next song in order"); Listen(rock.Songs[2].Start);
+dashboard.ActivateRadioButton(1); Assert(told[^1] == $"jump:{rock.Songs[1].Start}.0", "previous song"); Listen(rock.Songs[1].Start);
+dashboard.Do(Command.X); Assert(told[^1] == "pause" && dashboard.RadioStatus == "Paused", "pause"); dashboard.Do(Command.X); Assert(told[^1] == "play", "play");
+dashboard.Do(Command.Down); Assert(told[^1] == "volume:90" && dashboard.Settings.RadioVolume == 90, "volume"); dashboard.Do(Command.Up);
+Report(rock.EndOf(1) - 1); Assert(dashboard.Radio.Target is null, "the radio plays on by itself");
+dashboard.ActivateRadioButton(0); Listen(rock.Songs[3].Start); Report(rock.EndOf(3) - 1); Assert(dashboard.Radio.Station == rock && told[^1].StartsWith("jump:"), "the DJ picks a song of the station");
+Listen(dashboard.Radio.Target!.Value); dashboard.ActivateRadioButton(0); var stations = new HashSet<string>();
+for (var i = 0; i < 40; i++) { dashboard.ActivateRadioButton(3); Listen(dashboard.Radio!.Target!.Value); stations.Add(dashboard.Radio.Station!.Id); Assert(!dashboard.Radio.Station.IsTalk, "no talk"); }
+Assert(stations.Count > 5, "the DJ mixes the stations"); dashboard.ActivateRadioButton(0);
+dashboard.Do(Command.PreviousTab); dashboard.SteerRadio(0, 0, true); Assert(told[^1] == "duck:on", "quieter while the wheel is open"); dashboard.SteerRadio(0, 1, true);
+var pointed = dashboard.Radio!.Choice; Shoot("96-radio-wheel-playing", 0.6); dashboard.SteerRadio(0, 0, false);
+Assert(!dashboard.Radio.WheelOpen && dashboard.Radio.Station == Dashboard.Stations[pointed - 1], "letting go tunes");
+var gone = dashboard.Radio.Station!; Report(0, "error 150", false); Assert(dashboard.RadioStatus.Contains("not available"), "says that a station is gone"); Shoot("97-radio-gone", 0.1);
+Wait(() => dashboard.Radio.Station != gone); Assert(dashboard.RadioStatus.StartsWith("Tuning in"), "goes on with the next station");
+radioTime += 4; told.Clear(); Report(0, video: "other"); Assert(told.Count == 1 && told[0].StartsWith("tune:"), "sends the station again when the page missed it");
+Listen(dashboard.Radio.Target!.Value); dashboard.Do(Command.X); dashboard.Do(Command.X); var onAir = dashboard.Radio.Position; var left = dashboard.Radio.Station!;
+dashboard.Do(Command.Y); dashboard.ActivateStation(1); Listen(dashboard.Radio.Target!.Value); radioTime += 100; dashboard.Do(Command.Y); dashboard.ActivateStation(Dashboard.Stations.ToList().IndexOf(left) + 1);
+Assert(Math.Abs(dashboard.Radio.Target!.Value - (onAir + 100.25) % left.Length) < 1, "a station goes on while another one plays");
+dashboard.Do(Command.Y); dashboard.ActivateStation(0); Assert(dashboard.Radio is { Station: null, WheelOpen: true }, "off"); dashboard.Do(Command.Back); Assert(dashboard.Radio is null, "leaves");
+dashboard.ActivateTile(radioTile); dashboard.ActivateStation(6); Listen(dashboard.Radio!.Target!.Value);
+if (args.Length > 1) for (var second = 0.0; second < 3; second += 0.05) { view.Advance(time += 0.05); Dispatcher.UIThread.RunJobs(); window.CaptureRenderedFrame(); Thread.Sleep(5); }
+radioTime += 0.25; Report(dashboard.Radio.Position + 0.3); Shoot("98-radio-background", 0.1);
+dashboard.Do(Command.Y); Shoot("99-radio-wheel-open", 0.6); dashboard.Do(Command.Back); dashboard.Do(Command.Back); Assert(dashboard.Radio is null, "closed");
+told.Clear();
 
 // Spotify
 void Music(string answer)

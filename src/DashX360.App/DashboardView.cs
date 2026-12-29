@@ -84,6 +84,7 @@ public sealed partial class DashboardView : Control
         }
         if (double.IsNaN(_openedAt)) _openedAt = seconds;
         AdvanceMetro();
+        AdvanceRadio();
         if (_from >= 0 && _now - _slideStart >= SettleSeconds) _from = -1;
         if (_from < 0 && _shown != _dashboard.BladeIndex)
         {
@@ -111,6 +112,12 @@ public sealed partial class DashboardView : Control
             _targets[i].Run();
             return;
         }
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_dashboard.Radio is { WheelOpen: true } && WheelPlaceAt(e.GetPosition(this)) is { } place) _dashboard.PointAtStation(place);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -171,12 +178,13 @@ public sealed partial class DashboardView : Control
                 result.Trimming = TextTrimming.CharacterEllipsis;
             }
             if (lineHeight > 0) result.LineHeight = lineHeight;
+            if (align == Align.Center && lines > 1) result.TextAlignment = TextAlignment.Center;
             return result;
         }
 
         if (text.Length == 0) return 0;
         var formatted = Build(Fill(color));
-        x += align switch { Align.Right => -formatted.Width, Align.Center => -formatted.Width / 2, _ => 0 };
+        x += align switch { Align.Right => -formatted.Width, Align.Center when lines > 1 => -width / 2, Align.Center => -formatted.Width / 2, _ => 0 };
         if (shadow) context.DrawText(Build(Fill(0x70242424)), new Point(x + 1, y + 1));
         context.DrawText(formatted, new Point(x, y));
         return formatted.Width;
@@ -218,6 +226,12 @@ public sealed partial class DashboardView : Control
         if (_dashboard.YouTube is { } youTube)
         {
             DrawYouTube(context, youTube);
+            if (_dashboard.Dialog is { } message) DrawDialog(context, message);
+            return;
+        }
+        if (_dashboard.Radio is { } radio)
+        {
+            DrawRadio(context, radio);
             if (_dashboard.Dialog is { } message) DrawDialog(context, message);
             return;
         }
@@ -393,10 +407,11 @@ public sealed partial class DashboardView : Control
                 DrawSummary(context);
                 break;
         }
+        var rowHeight = blade.Key == "media" ? 38 : 42; // seven rows above the tray
         for (var i = 0; i < blade.Rows.Count; i++)
         {
             var index = i;
-            DrawRow(context, new Rect(206, rowsTop + i * 42, blade.Key == "marketplace" ? 362 : 408, 42), blade.Rows[i], i == blade.Index && !_dashboard.TraySelected, 21, 30,
+            DrawRow(context, new Rect(206, rowsTop + i * rowHeight, blade.Key == "marketplace" ? 362 : 408, rowHeight), blade.Rows[i], i == blade.Index && !_dashboard.TraySelected, 21, 30,
                 () => _dashboard.ActivateHomeRow(index));
         }
         if (_dashboard.HasTray) DrawTray(context, blade.Key switch { "games" => 216, "xbox live" => 206, _ => 196 });

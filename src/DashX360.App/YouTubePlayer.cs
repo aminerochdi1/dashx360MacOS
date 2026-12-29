@@ -7,7 +7,7 @@ using Avalonia.Platform;
 namespace DashX360.App;
 
 /// <summary>What the player page reports: its state, or a key that was pressed in it.</summary>
-public sealed record PlayerReport(double Current = 0, double Duration = 0, bool Playing = false, string Status = "", string? Key = null);
+public sealed record PlayerReport(double Current = 0, double Duration = 0, bool Playing = false, string Status = "", string? Key = null, string Video = "");
 
 /// <summary>
 /// YouTube's own embedded player in a web view. YouTube only plays for pages that say where they are from, so the page
@@ -18,10 +18,12 @@ public sealed class YouTubePlayer : IDisposable
     private readonly HttpListener _server;
     private readonly byte[] _page;
 
-    public YouTubePlayer(string videoId, string title, string details, Action<PlayerReport> report, Action<Uri> openLink)
+    /// <param name="page">A page in Assets.</param>
+    /// <param name="query">What the page reads from its address.</param>
+    public YouTubePlayer(string page, string query, Action<PlayerReport> report, Action<Uri> openLink)
     {
         (_server, var address) = StartServer();
-        using (var asset = AssetLoader.Open(new Uri("avares://DashX360/Assets/YouTube/player.html")))
+        using (var asset = AssetLoader.Open(new Uri($"avares://DashX360/Assets/{page}")))
         {
             _page = new byte[asset.Length];
             asset.ReadExactly(_page);
@@ -45,7 +47,7 @@ public sealed class YouTubePlayer : IDisposable
             e.Handled = true;
             if (e.Request is { Scheme: "https" } link) openLink(link);
         };
-        View.Source = new Uri($"{address}?v={Uri.EscapeDataString(videoId)}&title={Uri.EscapeDataString(title)}&details={Uri.EscapeDataString(details)}");
+        View.Source = new Uri($"{address}?{query}");
     }
 
     public NativeWebView View { get; }

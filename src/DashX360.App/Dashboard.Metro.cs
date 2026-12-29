@@ -19,7 +19,7 @@ public sealed partial class Dashboard
 
     public void ToggleStyle()
     {
-        if (YouTube is not null || Spotify is not null) return;
+        if (YouTube is not null || Spotify is not null || Radio is not null) return;
         Pages.Clear();
         Save(Settings with { Style = IsMetro ? "Blades" : "Metro" });
         Sound?.Invoke("menu");
@@ -156,8 +156,8 @@ public sealed partial class Dashboard
                 Own(apps, 0, new(386, 76, 306, 298, "HBO GO", Open("https://www.hbo.com/")) { Art = "hbo", TextSize = 19 }),
                 Own(apps, 1, new(694, 76, 158, 148, "Netflix", Open("https://www.netflix.com/")) { Art = "netflix" }),
                 new(854, 76, 188, 148, "", OpenYouTube) { Art = "youtubeapps" },
-                Own(apps, 2, new(694, 226, 158, 148, "Dexter", OpenApp("TV")) { Art = "dexter" }),
-                Own(apps, 3, new(854, 226, 188, 148, "ESPN", Open("https://www.espn.com/")) { Art = "sports", Strip = 0xFF6F1414 }),
+                new(694, 226, 158, 148, "GTA V Radio", OpenRadio) { Image = RadioFiles.Logo, IsIcon = true, Icon = "music", TextSize = 18 },
+                Own(apps, 2, new(854, 226, 188, 148, "ESPN", Open("https://www.espn.com/")) { Art = "sports", Strip = 0xFF6F1414 }),
             ]),
             new("settings", "settings", 994, 128,
             [

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>GTA V Radio</title>
+<style>
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+// The app draws everything around the video: YouTube does not allow anything on top of its player.
+const query = new URLSearchParams(location.search);
+let player, ready = false, status = "", video = query.get("v"), start = +query.get("start"), volume = +query.get("volume"), ducked = false, fading = 0;
+
+const send = message => { if (typeof invokeCSharpAction === "function") invokeCSharpAction(JSON.stringify(message)); };
+const level = () => Math.round(volume * (ducked ? 0.7 : 1));
+
+function report() {
+  send({
+    current: ready ? player.getCurrentTime() || 0 : 0, duration: ready ? player.getDuration() || 0 : 0,
+    playing: ready && player.getPlayerState() === YT.PlayerState.PLAYING, status, video
+  });
+}
+
+function fade(to, done) {
+  clearInterval(fading);
+  const from = player.getVolume(), steps = 16;
+  let step = 0;
+  fading = setInterval(() => {
+    player.setVolume(Math.round(from + (to - from) * ++step / steps));
+    if (step < steps) return;
+    clearInterval(fading);
+    if (done) done();
+  }, 50);
+}
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("player", {
+    videoId: video,
+    playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, start: Math.floor(start), origin: location.origin },
+    events: {
+      onReady() { ready = true; player.setVolume(level()); if (query.get("v") !== video) load(); else player.playVideo(); report(); },
+      onStateChange(event) {
+        if (event.data === YT.PlayerState.PLAYING) status = "";
+        if (event.data === YT.PlayerState.ENDED) status = "ended";
+        report();
+      },
+      onAutoplayBlocked() { status = "blocked"; report(); },
+      onError(event) { status = "error " + event.data; report(); }
+    }
+  });
+}
+
+// At full volume from the start: YouTube can show an ad first, and an ad must not be silenced.
+function load() {
+  clearInterval(fading);
+  status = "";
+  player.setVolume(level());
+  player.loadVideoById({ videoId: video, startSeconds: start });
+}
+
+// Called from the app: name, then values, separated by colons.
+function command(text) {
+  const [name, a, b] = text.split(":");
+  if (name === "tune") { video = a; start = +b; if (ready) load(); }
+  else if (name === "volume") { volume = +a; if (ready) { clearInterval(fading); player.setVolume(level()); } }
+  else if (name === "duck") { ducked = a === "on"; if (ready) fade(level()); }
+  else if (!ready) return;
+  else if (name === "jump") fade(0, () => { status = ""; player.seekTo(+a, true); player.playVideo(); fade(level()); });
+  else if (name === "pause") player.pauseVideo();
+  else if (name === "play") player.playVideo();
+  else return;
+  report();
+}
+
+addEventListener("keydown", event => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); send({ key: event.key }); } });
+addEventListener("blur", () => setTimeout(() => {
+  if (document.activeElement && document.activeElement.tagName === "IFRAME") { document.activeElement.blur(); focus(); }
+}));
+
+const script = document.createElement("script");
+script.src = "https://www.youtube.com/iframe_api";
+script.onerror = () => { status = "error offline"; report(); };
+document.head.appendChild(script);
+setInterval(report, 250);
+</script>
+</body>
+</html>

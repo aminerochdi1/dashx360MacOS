@@ -23,6 +23,7 @@ Microsoft's Xbox 360 dashboards. Unofficial fan project, not affiliated with Mic
 - Classic YouTube: the 2013 Xbox 360 app, with videos from that era.
 - Spotify: a full-screen player for the Spotify app on your Mac, with recent songs, your playlists and genres, and the
   current song on the dashboard.
+- GTA V Radio: the 25 stations of GTA V and GTA Online, with a radio wheel, song choice and an automatic DJ.
 - Software Update: tells you when there is a newer version, under System.
 
 Not there yet: the Guide.
@@ -80,8 +81,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 - To publish a release: set the version in `packaging/Info.plist` and `src/DashX360.App/DashX360.App.csproj`, commit and
   push, then push a tag with the same version. The text comes from `packaging/RELEASE_NOTES.md`:
 
-      git tag v1.1.1
-      git push origin v1.1.1
+      git tag v1.2.0
+      git push origin v1.2.0
 
 ## Controls
 
@@ -101,6 +102,8 @@ GitHub can build it too, with [dmg.yml](.github/workflows/dmg.yml):
 | YouTube player: 10 seconds, volume | Left and right, up and down | Arrows |
 | Spotify: play or pause, previous, next | X, LB, RB | X, Page Up, Page Down |
 | Spotify: buttons, volume, open the app | Left and right, up and down, Y | Arrows, Y |
+| GTA V Radio: wheel | Hold LB, point with the stick, let go; or Y | Y, arrows, Return, or the mouse |
+| GTA V Radio: pause, next song, volume | X, RB, up and down | X, Page Down, Arrows |
 
 ## Xbox data
 
@@ -149,6 +152,35 @@ The lists stay on your Mac. X removes a recent song or a playlist you added.
 To search, use Spotify itself (Y on the Spotify page opens it). The song at the bottom of the dashboard can be turned off
 under System, Now Playing. To give the Spotify app itself an Xbox look, there is the separate project
 [XboxBlades](https://github.com/amauryca/Spotify-Xbox-Theme) by amauryca. DashX360 does not need or include it.
+
+## GTA V Radio
+
+| Wheel | Player |
+|---|---|
+| ![The radio wheel](docs/gta-radio-wheel.jpg) | ![The radio player](docs/gta-radio-player.jpg) |
+
+![GTA V Radio in the apps tab of Metro](docs/gta-radio-tile.jpg)
+
+The pictures show it with the author's own logos and background, which are not part of the download.
+
+Open it with its tile under apps in Metro, or in the Media blade. It plays the stations of GTA V and GTA Online from
+YouTube, so you need an internet connection but no key.
+
+- **Wheel**: hold LB, point with the stick and let go. The background slows down while it is open.
+- **Player**: the current song, previous, next, pause, a timeline and the list of songs of the station.
+- **Radio or Auto DJ** (the first button): plays straight through like in the game, or picks the songs for you from this
+  station or from all of them, without repeats.
+
+Good to know:
+
+- The video has to stay visible, that is a rule of YouTube. Leaving the page stops the radio.
+- Changing the station takes a moment, and **YouTube may show an ad first**. The app says so, and the station starts right
+  after. DashX360 does not skip, hide or silence ads.
+- The videos belong to the people who uploaded them and can disappear. Then the radio says so and goes on with the next
+  station.
+
+The app draws simple badges and a plain background. To use your own logos and a video behind the wheel, see
+`tools/prepare_radio_files.py`.
 
 ## Logs
 

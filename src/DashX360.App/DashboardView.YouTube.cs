@@ -14,7 +14,7 @@ public sealed partial class DashboardView
     private object? _carouselOwner;
 
     /// <summary>Where the web view belongs in this control, or null when no video plays.</summary>
-    public Rect? PlayerArea => _dashboard is { Dialog: null, YouTube: { Playing: not null } state }
+    public Rect? PlayerArea => _dashboard.Radio is { Station: not null } ? RadioVideo.TransformToAABB(Matrix.CreateScale(1.5, 1.5) * _matrix) : _dashboard is { Dialog: null, YouTube: { Playing: not null } state }
         ? (state.MenuOpen ? SmallPlayer : new Rect(0, 0, 1280, 720)).TransformToAABB(Matrix.CreateScale(1.5, 1.5) * _matrix) : null;
 
     private void DrawYouTube(DrawingContext context, YouTubeState state)

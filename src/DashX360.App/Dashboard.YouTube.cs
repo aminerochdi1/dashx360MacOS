@@ -467,6 +467,12 @@ public sealed partial class Dashboard
     /// <summary>The web view could not be created.</summary>
     public void OnPlayerFailed(string reason)
     {
+        if (Radio is not null)
+        {
+            OnRadioFailed(reason);
+            Changed?.Invoke();
+            return;
+        }
         if (YouTube is { Playing: not null } state) StopPlayer(state);
         Dialog = new Dialog("YouTube", $"The video player could not be opened. {reason}");
         Changed?.Invoke();

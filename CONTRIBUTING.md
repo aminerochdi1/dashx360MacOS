@@ -31,7 +31,8 @@ For something large, open an [issue](https://github.com/aminerochdi1/dashx360Mac
 ## Rules
 
 - One subject per pull request.
-- The build must have no warnings.
+- The build must have no warnings. Warnings are errors in every project, and GitHub builds, tests and draws every screen for
+  each pull request ([tests.yml](.github/workflows/tests.yml)).
 - Never commit an API key, a log or other people's gamertags.
 - Do not add games, ROMs, paid content or artwork copied from elsewhere. New artwork must be yours or free to use, with
   its source and license added to [NOTICE.md](NOTICE.md).

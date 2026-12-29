@@ -8,6 +8,12 @@
   sounds come from that project.
 - Classic YouTube: after [Yomorei's version](https://github.com/ZivvoZ/dashx360/pull/123) for DashX360 on Windows. The
   layout, artwork and choice of videos and channels come from there.
+- GTA V Radio: the times of the songs come from [GTA-V-Radio](https://github.com/jtaomas/GTA-V-Radio), copyright (c) 2025 thomas,
+  and the names of the hosts from [GTAV-Radio](https://github.com/ykapf/GTAV-Radio), copyright (c) 2023 Yusuf. Both are under
+  the MIT license, whose text is the same as in [LICENSE](LICENSE). Six stations use the times in the descriptions of their
+  videos. The videos stay on YouTube and belong to their uploaders and the owners of the music. Grand Theft Auto and the names
+  of the stations are trademarks of Rockstar Games. The app includes no artwork, sound or file of the
+  game; the pictures in `docs` show it with artwork the author added on his own Mac.
 - Xbox 360 dashboards: Microsoft. YouTube: Google. Spotify: Spotify AB. The Spotify page is a new design, and song titles and
   covers come from the Spotify app. How to play without showing Spotify's window was learned from
   [Free Roam](https://github.com/HAPPYS1NGH/free-roam) (MIT).
@@ -41,5 +47,5 @@ It does not cover:
 
 ## Not an official product
 
-An unofficial, non-commercial fan project. Not affiliated with, authorized or endorsed by Microsoft, Xbox, Google, YouTube or Spotify. Xbox data
+An unofficial, non-commercial fan project. Not affiliated with, authorized or endorsed by Microsoft, Xbox, Google, YouTube, Spotify or Rockstar Games. Xbox data
 comes from OpenXBL, an unofficial service.

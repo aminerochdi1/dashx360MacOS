@@ -1,0 +1,35 @@
+# Builds everything (warnings are errors, see Directory.Build.props), runs the core tests and draws every screen.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/DashX360.Tests
+      - run: dotnet run --project tests/DashX360.Screens -- "$RUNNER_TEMP/screens"
+        env:
+          SDL_AUDIO_DRIVER: dummy
+      # The pictures, to look at when a change touches the drawing.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 7

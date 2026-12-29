@@ -52,6 +52,7 @@ public sealed partial class Dashboard
     {
         if (Dialog is not null) DoDialog(Dialog, command);
         else if (YouTube is { } youTube) DoYouTube(youTube, command);
+        else if (Radio is { } radio) DoRadio(radio, command);
         else if (Spotify is { } spotify) DoSpotify(spotify, command);
         else if (Page is not null) DoPage(Page, command);
         else if (IsMetro) DoMetro(command);
@@ -125,6 +126,7 @@ public sealed partial class Dashboard
         new("media", "Media", 0x2294DE, 0x2596DC,
         [
             new("Spotify", "music", OpenSpotify),
+            new("GTA V Radio", "videos", OpenRadio) { Image = RadioFiles.Logo },
             new("Music", "music", () => OpenExternal("-a", "Music")),
             new("Pictures", "pictures", () => OpenExternal("-a", "Photos")),
             new("Videos", "videos", () => OpenExternal("-a", "TV")),

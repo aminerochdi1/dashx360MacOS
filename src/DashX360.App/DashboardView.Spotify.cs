@@ -83,29 +83,36 @@ public sealed partial class DashboardView
     private static int Lines(string text, double size, double width) =>
         new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, LightFont, size, null) { MaxTextWidth = width }.Height > size * 2 ? 2 : 1;
 
+    private const string ShuffleShape = "M-12,-7 H-6 L5,7 H12 M-12,7 H-6 L5,-7 H12 M8,-11 L12,-7 L8,-3 M8,3 L12,7 L8,11",
+        PreviousShape = "M10,-11 V11 L-6,0 Z M-10,-11 H-7 V11 H-10 Z", NextShape = "M-10,-11 V11 L6,0 Z M7,-11 H10 V11 H7 Z",
+        PauseShape = "M-11,-14 H-3 V14 H-11 Z M3,-14 H11 V14 H3 Z", PlayShape = "M-9,-15 L16,0 L-9,15 Z",
+        RepeatShape = "M-12,1 V-7 H11 M7,-11 L11,-7 L7,-3 M12,-1 V7 H-11 M-7,3 L-11,7 L-7,11",
+        RecentShape = "M12,0 A12,12 0 1 1 -12,0 A12,12 0 1 1 12,0 M0,-7 V0 L5,4",
+        SongsShape = "M-11,-8 H-10 M-11,0 H-10 M-11,8 H-10 M-5,-8 H11 M-5,0 H11 M-5,8 H11";
+
     private void DrawMusicButton(DrawingContext context, int index, bool selected, SpotifyStatus music)
     {
-        var center = new Point(index == 5 ? 1142 : 706 + index * 86, 494);
-        var radius = index == 2 ? 36.0 : 28;
         var on = index switch { 0 => music.Shuffle, 4 => music.Repeat, _ => false };
+        MusicButton(context, new Point(index == 5 ? 1142 : 706 + index * 86, 494), index == 2 ? 36 : 28, selected, index switch
+        {
+            0 => ShuffleShape,
+            1 => PreviousShape,
+            2 => music.State == SpotifyState.Playing ? PauseShape : PlayShape,
+            3 => NextShape,
+            4 => RepeatShape,
+            _ => RecentShape,
+        }, stroke: index is 0 or 4 or 5, faded: index is 0 or 4 && !on, dot: on, () => _dashboard.ActivateMusicButton(index));
+    }
+
+    /// <summary>A round player button.</summary>
+    private void MusicButton(DrawingContext context, Point center, double radius, bool selected, string shape, bool stroke, bool faded, bool dot, Action run)
+    {
         context.DrawEllipse(selected ? TileGreen : Fill(0x70000000), new Pen(Fill(selected ? White : 0x90FFFFFF), selected ? 3 : 1.5), center, radius, radius);
-        var ink = Fill(index is 0 or 4 && !on ? 0x8CFFFFFF : White);
-        var line = new Pen(ink, 2.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var ink = Fill(faded ? 0x8CFFFFFF : White);
         using (context.PushTransform(Matrix.CreateTranslation(center.X, center.Y)))
-            switch (index)
-            {
-                case 0:
-                    context.DrawGeometry(null, line, Geometry.Parse("M-12,-7 H-6 L5,7 H12 M-12,7 H-6 L5,-7 H12 M8,-11 L12,-7 L8,-3 M8,3 L12,7 L8,11"));
-                    break;
-                case 1: context.DrawGeometry(ink, null, Geometry.Parse("M10,-11 V11 L-6,0 Z M-10,-11 H-7 V11 H-10 Z")); break;
-                case 2 when music.State == SpotifyState.Playing: context.DrawGeometry(ink, null, Geometry.Parse("M-11,-14 H-3 V14 H-11 Z M3,-14 H11 V14 H3 Z")); break;
-                case 2: context.DrawGeometry(ink, null, Geometry.Parse("M-9,-15 L16,0 L-9,15 Z")); break;
-                case 3: context.DrawGeometry(ink, null, Geometry.Parse("M-10,-11 V11 L6,0 Z M7,-11 H10 V11 H7 Z")); break;
-                case 4: context.DrawGeometry(null, line, Geometry.Parse("M-12,1 V-7 H11 M7,-11 L11,-7 L7,-3 M12,-1 V7 H-11 M-7,3 L-11,7 L-7,11")); break;
-                case 5: context.DrawGeometry(null, line, Geometry.Parse("M12,0 A12,12 0 1 1 -12,0 A12,12 0 1 1 12,0 M0,-7 V0 L5,4")); break;
-            }
-        if (on) context.DrawEllipse(Brushes.White, null, new Point(center.X, center.Y + radius + 8), 3, 3);
-        Target(new Rect(center.X - radius, center.Y - radius, radius * 2, radius * 2), () => _dashboard.ActivateMusicButton(index));
+            context.DrawGeometry(stroke ? null : ink, stroke ? new Pen(ink, 2.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round) : null, Geometry.Parse(shape));
+        if (dot) context.DrawEllipse(Brushes.White, null, new Point(center.X, center.Y + radius + 8), 3, 3);
+        Target(new Rect(center.X - radius, center.Y - radius, radius * 2, radius * 2), run);
     }
 
     /// <summary>The current song at the bottom of both dashboards. A click opens the Spotify page.</summary>

@@ -1,5 +1,9 @@
 DashX360 for Mac: the Xbox 360 dashboards as a launcher for Apple Silicon Macs.
 
+## New in 1.2.0
+
+- **GTA V Radio**: the 25 stations of GTA V and GTA Online, played from YouTube. A radio wheel with slow motion, the current song, a list to choose from, next and previous, and an Auto DJ for one station or all of them. YouTube may show an ad before a station starts.
+
 ## New in 1.1.1
 
 - **Software Update**, under System: shows your version and tells you when there is a newer one. Versions before 1.1.1 do not have it, so update those by hand.
@@ -32,4 +36,4 @@ You need an Apple Silicon Mac with macOS 14 or later.
 
 ## Credits
 
-Mac version by Mohammed Amine Rochdi, based on [DashX360](https://github.com/ZivvoZ/dashx360) by ZivvoZ. Classic YouTube after [Yomorei's version](https://github.com/ZivvoZ/dashx360/pull/123). Unofficial fan project, not affiliated with Microsoft, Xbox, Google, YouTube or Spotify.
+Mac version by Mohammed Amine Rochdi, based on [DashX360](https://github.com/ZivvoZ/dashx360) by ZivvoZ. Classic YouTube after [Yomorei's version](https://github.com/ZivvoZ/dashx360/pull/123). Unofficial fan project, not affiliated with Microsoft, Xbox, Google, YouTube, Spotify or Rockstar Games.

@@ -40,6 +40,11 @@ public sealed unsafe class Sdl : IDisposable
     private readonly Dictionary<string, (nint Stream, byte[] Data)> _sounds = [];
     private bool _wasActive;
 
+    /// <summary>Left stick, from -1 to 1. Down is positive.</summary>
+    public (double X, double Y) Stick { get; private set; }
+    /// <summary>The left shoulder button is down.</summary>
+    public bool WheelHeld { get; private set; }
+
     public Sdl()
     {
         SDL_SetMainReady();
@@ -62,16 +67,19 @@ public sealed unsafe class Sdl : IDisposable
         RefreshGamepads();
 
         var down = new HashSet<Command>();
+        Stick = default;
         foreach (var handle in _open.Values)
         {
             var pad = (SDL_Gamepad*)handle;
             foreach (var (button, command) in Buttons)
                 if (SDL_GetGamepadButton(pad, button)) down.Add(command);
             int x = SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY);
+            if (Math.Abs(x) + Math.Abs(y) > (Math.Abs(Stick.X) + Math.Abs(Stick.Y)) * short.MaxValue) Stick = (x / (double)short.MaxValue, y / (double)short.MaxValue);
             if (Math.Max(Math.Abs(x), Math.Abs(y)) > StickThreshold)
                 down.Add(Math.Abs(x) > Math.Abs(y) ? x < 0 ? Command.Left : Command.Right : y < 0 ? Command.Up : Command.Down);
         }
 
+        WheelHeld = down.Contains(Command.PreviousTab);
         var result = new List<Command>();
         foreach (var command in _held.Keys.Where(c => !down.Contains(c)).ToList()) _held.Remove(command);
         foreach (var command in down)

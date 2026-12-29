@@ -105,6 +105,7 @@ public sealed class MainWindow : Window
         }
         var now = _clock.Elapsed.TotalSeconds;
         _dashboard.UpdateMusic(now, IsActive);
+        if (_sdl is { } sdl && IsActive) _dashboard.SteerRadio(sdl.Stick.X, sdl.Stick.Y, sdl.WheelHeld);
         if (!IsActive) return;
         _view.Advance(now);
         CountFrame(now);
@@ -131,10 +132,13 @@ public sealed class MainWindow : Window
     /// <summary>The video is a system view that always covers the dashboard, so it exists only while a video plays and is moved out of the way of menus.</summary>
     private void UpdatePlayer()
     {
+        // One player for the whole radio: changing the station keeps it.
         var video = _dashboard.YouTube?.Playing;
-        if (video?.Id != _playing)
+        var station = _dashboard.Radio?.Station;
+        var playing = station is not null ? "radio" : video?.Id;
+        if (playing != _playing)
         {
-            _playing = video?.Id;
+            _playing = playing;
             _menuOpen = false;
             if (_player is { } old)
             {
@@ -143,10 +147,12 @@ public sealed class MainWindow : Window
                 _layers.Children.Remove(old.View);
                 Focus();
             }
-            if (video is null) return;
+            if (playing is null) return;
             try
             {
-                _player = new YouTubePlayer(video.Id, video.Title, $"{video.Channel}  |  {video.Published:d MMM yyyy}", OnPlayerReport, _dashboard.OpenPlayerLink);
+                _player = station is not null
+                    ? new YouTubePlayer("Radio/player.html", FormattableString.Invariant($"v={station.Video}&start={_dashboard.Radio!.Position:0}&volume={_dashboard.Settings.RadioVolume}"), OnPlayerReport, _dashboard.OpenPlayerLink)
+                    : new YouTubePlayer("YouTube/player.html", $"v={Uri.EscapeDataString(video!.Id)}&title={Uri.EscapeDataString(video.Title)}&details={Uri.EscapeDataString($"{video.Channel}  |  {video.Published:d MMM yyyy}")}", OnPlayerReport, _dashboard.OpenPlayerLink);
                 _player.View.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 _player.View.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
                 _layers.Children.Add(_player.View);
@@ -169,7 +175,8 @@ public sealed class MainWindow : Window
 
     private void OnPlayerReport(PlayerReport report)
     {
-        if (report.Key is null) _dashboard.OnPlayerReport(report);
+        if (report.Key is null && _dashboard.Radio is not null) _dashboard.OnRadioReport(report);
+        else if (report.Key is null) _dashboard.OnPlayerReport(report);
         else if (WebKeys.TryGetValue(report.Key, out var command)) _dashboard.Do(command);
     }
 
@@ -178,7 +185,7 @@ public sealed class MainWindow : Window
     {
         ["ArrowUp"] = Command.Up, ["ArrowDown"] = Command.Down, ["ArrowLeft"] = Command.Left, ["ArrowRight"] = Command.Right,
         ["Enter"] = Command.Select, [" "] = Command.Select, ["Escape"] = Command.Back, ["Backspace"] = Command.Back, ["b"] = Command.Back,
-        ["x"] = Command.X, ["y"] = Command.Y,
+        ["x"] = Command.X, ["y"] = Command.Y, ["PageUp"] = Command.PreviousTab, ["PageDown"] = Command.NextTab,
     };
 
     private bool? _appliedFullScreen;

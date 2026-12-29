@@ -50,6 +50,10 @@ public sealed record Settings
     public bool NowPlaying { get; init; } = true;
     /// <summary>The user has opened Spotify here and macOS allowed it.</summary>
     public bool SpotifyAllowed { get; init; }
+    /// <summary>Id of the station heard last in GTA V Radio.</summary>
+    public string RadioStation { get; init; } = "";
+    public int RadioVolume { get; init; } = 100;
+    public RadioMode RadioMode { get; init; }
     /// <summary>YouTube video ids, last saved first.</summary>
     public List<string> WatchLater { get; init; } = [];
     /// <summary>Item ids, most recent first.</summary>

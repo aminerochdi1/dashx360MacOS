@@ -65,4 +65,11 @@ rm -rf "$installed"
 ditto "$app" "$installed"
 echo "Installed: $installed"
 echo "Logs: $PWD/logs"
+# Your own pictures for GTA V Radio (tools/prepare_radio_files.py). They stay on this Mac and are never in the disk image.
+if [ -d "Local/GTA V Radio" ]; then
+  pictures="$HOME/Library/Application Support/DashX360/GTA V Radio"
+  mkdir -p "$pictures"
+  ditto "Local/GTA V Radio" "$pictures"
+  echo "GTA V Radio pictures: $pictures"
+fi
 open "$installed"
